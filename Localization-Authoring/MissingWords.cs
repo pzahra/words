@@ -11,7 +11,7 @@ namespace PatTech.Localization.Authoring {
 	/// </summary>
 	public static class MissingWords {
 		/// <summary>The plain value's category: the <c>one</c> form.</summary>
-		public const string Plain = "one";
+		public const string Plain = PluralRules.One;
 
 		/// <summary>A key with a form in any language, the default included.</summary>
 		public static bool IsPlural(WordsKey key) => key.Forms.HasWords() || key.Entries.Values.Any(entry => entry.Forms.HasWords());

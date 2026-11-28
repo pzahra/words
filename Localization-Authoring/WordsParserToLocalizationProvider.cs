@@ -310,7 +310,7 @@ namespace PatTech.Localization.Authoring {
 			}
 			string language = languageCode != "" ? languageCode : DefaultLanguage ?? "en";
 			var categories = PluralRules.Categories(language);
-			if (form == "one") {
+			if (form == PluralRules.One) {
 				errors.Add($"{key.BlockKey}: {field} is kept, but a runtime ignores it: the plain value is the one form");
 			}
 			else if (categories.Count == 1) {

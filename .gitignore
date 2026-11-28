@@ -29,6 +29,9 @@ bld/
 .intellijPlatform/
 .kotlin/
 
+# Cargo's build output (words-ini, the Rust reader), left behind on a branch without the crate too
+words-ini/target/
+
 # MSTest test Results
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*

@@ -268,7 +268,9 @@ million as `many`. Five opinions, one form written: a form a translation lacks
 falls to its `other`, then to its own plain value, never to another language's.
 And a few categories usually read like another, so they may be left out:
 Maltese's `two` reads its `few`, since only a handful of its words keep a dual
-(`PluralRules.Optional` lists them).
+(`PluralRules.Optional` lists them). Code that names a category, as
+`Words.FormKey` takes one, writes `PluralRules.Few` rather than `"few"`, so a
+typo doesn't compile.
 
 An argument is substituted into the value and then rendered as markdown along
 with it, so an argument can carry markdown of its own — a dynamic

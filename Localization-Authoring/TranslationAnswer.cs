@@ -398,7 +398,7 @@ namespace PatTech.Localization.Authoring {
 				//a filled slot's links beside its default's: a form's, else other's, else the plain value's
 				List<string> changed = [], replaced = [];
 				foreach (var (slot, _) in filled) {
-					var was = before.GetValueOrDefault(slot) ?? before.GetValueOrDefault(TranslationRequest.Slot("other")) ?? before.GetValueOrDefault(TranslationRequest.Plain) ?? new([], []);
+					var was = before.GetValueOrDefault(slot) ?? before.GetValueOrDefault(TranslationRequest.Slot(PluralRules.Other)) ?? before.GetValueOrDefault(TranslationRequest.Plain) ?? new([], []);
 					var now = after[slot]!;
 					if (now.Links.Count != was.Links.Count) {
 						flags.Add($"the {code} {slot} holds {Links(now.Links.Count)} where the default holds {Links(was.Links.Count)}");

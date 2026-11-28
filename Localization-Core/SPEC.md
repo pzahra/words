@@ -508,7 +508,10 @@ more, and a Maltese translator adds `few`, and `two` for a word that keeps a
 dual, as *kelma* does, without a line of code changing.
 `PluralRules.Select(language, n)` names a count's category and
 `PluralRules.Categories(language)` the ones a whole number reaches, so Russian's
-`other`, which takes only fractions, is not among them. A code the table does
+`other`, which takes only fractions, is not among them. The six are constants
+beside them, `PluralRules.Zero` to `PluralRules.Other`, so code names a
+category, as `Words.FormKey` takes one, by a symbol rather than a string; the
+runtime and the authoring side do. A code the table does
 not know falls back through its shorter codes (*Language codes*: `pt-BR` is
 `pt`; `pt-PT` has its own rule), a language it does not know has only `other`,
 as CLDR's root does, and the invariant culture counts as English. Until fractions
