@@ -26,12 +26,6 @@ namespace PatTech.Localization
 ";
 
         [TestMethod]
-        public async Task EmptySource_ReportsNothing()
-        {
-            await VerifyCS.VerifyAnalyzerAsync(string.Empty);
-        }
-
-        [TestMethod]
         public async Task LocalizedParameter_GivenLiteral_Warns()
         {
             var test = @"

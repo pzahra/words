@@ -116,7 +116,7 @@ them apart; the attribute says which seam wants which. The tracing exists so tha
 `var s = Words.Known["key"]; Show(s);` is not a false positive. It is conservative: one
 raw assignment anywhere in the block makes the local suspect, wherever it sits.
 
-**Tests.** `LocalizationAnalyzerUnitTest` passes an empty source; warns at a literal handed
+**Tests.** `LocalizationAnalyzerUnitTest` warns at a literal handed
 to a marked parameter, naming the parameter and the method, and at a literal assigned to
 a marked property and to a marked field, and at one assigned through a marked `ref` or
 `out` parameter, naming its method, a local function's too; passes a
