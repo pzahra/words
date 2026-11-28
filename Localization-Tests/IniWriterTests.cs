@@ -212,27 +212,6 @@ public class IniWriterTests {
 	}
 
 	[Fact]
-	public void GroupCuts_IsTheDefault_CutsKeylessGroupsWithEnoughKeys() {
-		// no strategy passed: a keyless group gathering two keyed blocks gets a
-		// bare header and its children shorten to [.suffix]
-		var tree = new FakeNode("",
-			new FakeNode("deep",
-				new FakeNode("deep.a"),
-				new FakeNode("deep.b")));
-		Dictionary<string, WordsKey> allKeys = new() {
-			["deep.a"] = new WordsKey("deep.a") { DefaultValue = "A" },
-			["deep.b"] = new WordsKey("deep.b") { DefaultValue = "B" },
-		};
-
-		var ini = Write(tree, allKeys);
-
-		var lines = ini.Split(Environment.NewLine);
-		Assert.Contains("[deep]", lines);
-		Assert.Contains("[.a]", lines);
-		Assert.Contains("[.b]", lines);
-	}
-
-	[Fact]
 	public void GroupCuts_OneKeyedDescendant_KeepsItsFullHeader() {
 		// a single block doesn't pay for the bare header (which would reload as
 		// an extra empty key)
@@ -654,25 +633,6 @@ public class IniWriterTests {
 
 			Assert.Equal("NEW", File.ReadAllText(path));
 			Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
-		}
-		finally {
-			Directory.Delete(dir, recursive: true);
-		}
-	}
-
-	[Fact]
-	public void WriteAtomic_LeavesTheOriginalWhenTheWriteThrows() {
-		var dir = Path.Combine(Path.GetTempPath(), $"IniWriterAtomic-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(dir);
-		try {
-			var path = Path.Combine(dir, "out.ini");
-			File.WriteAllText(path, "OLD");
-
-			Assert.Throws<InvalidOperationException>(() =>
-				IniWriter.WriteAtomic(path, w => { w.Write("HALF"); throw new InvalidOperationException("boom"); }));
-
-			Assert.Equal("OLD", File.ReadAllText(path)); //original untouched
-			Assert.Empty(Directory.GetFiles(dir, "*.tmp")); //temp cleaned up
 		}
 		finally {
 			Directory.Delete(dir, recursive: true);

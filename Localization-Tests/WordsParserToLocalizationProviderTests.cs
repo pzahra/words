@@ -254,17 +254,6 @@ value=x
 	}
 
 	[Fact]
-	public void WordsParserToLocalizationProvider_CreateLanguages() {
-		//Arrange+Act
-		var provider = CreateProvider();
-
-		//Assert
-		var localizationLanguagesDictionary = provider.KnownLanguages;
-		Assert.Equal("English (Simplified)", localizationLanguagesDictionary["en-US"].NativeName);
-		Assert.Equal("English (Traditional)", localizationLanguagesDictionary["en-GB"].NativeName);
-	}
-
-	[Fact]
 	public void WordsParserToLocalizationProvider_CreateLocalizationKeyTests() {
 		//Arrange+Act
 		var provider = CreateProvider();

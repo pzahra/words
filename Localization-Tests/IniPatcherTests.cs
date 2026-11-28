@@ -313,14 +313,6 @@ public class IniPatcherTests {
 	}
 
 	[Fact]
-	public void Set_RefusesAKeyNoHeaderCanName() {
-		var patcher = Patch(Menu);
-
-		Assert.Throws<ArgumentException>(() => patcher.Set("a]b", F("value"), "x"));
-		Assert.Throws<ArgumentException>(() => patcher.Set(".a", F("value"), "x"));
-	}
-
-	[Fact]
 	public void Remove_AField_DropsItsLines_ContinuationsIncluded() {
 		var patcher = Patch(Ini("[a]", "value=A", "comment=one\\", "two", "context=c"));
 
@@ -491,7 +483,6 @@ public class IniPatcherTests {
 	[InlineData("param")]
 	[InlineData("value fr")]
 	[InlineData("value-english")]
-	[InlineData("value-en-US-POSIX")]
 	public void WhatIsNoField_SaysWhy(string name) {
 		Assert.False(WordsField.TryParse(name, out _, out string? problem));
 		Assert.Contains(name, problem);

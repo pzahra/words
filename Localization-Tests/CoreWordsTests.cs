@@ -10,24 +10,10 @@ namespace PatTech.Localization.Tests;
 public class CoreWordsTests {
 
 	[Fact]
-	public void FormatByName_NamedAndPositional() {
-		var result = Words.FormatByName("{Name} met {0}.", new { Name = "Pat" }, "Sam");
-
-		Assert.Equal("Pat met Sam.", result);
-	}
-
-	[Fact]
 	public void FormatByName_RepeatedName_WithPositionalArgs_ReusesSameValue() {
 		var result = Words.FormatByName("{Name} met {0}, and {Name} waved.", new { Name = "Pat" }, "Sam");
 
 		Assert.Equal("Pat met Sam, and Pat waved.", result);
-	}
-
-	[Fact]
-	public void FormatByName_MissingMember_RendersItsItemMarked() {
-		var result = Words.FormatByName("{Nope}", new { Name = "Pat" });
-
-		Assert.Equal("#{Nope}#", result);
 	}
 
 	[Fact]

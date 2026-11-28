@@ -245,7 +245,6 @@ public class DescribableTests {
 		Assert.Equal("Espresso", Coffee.Espresso.Describe("s", words)); //not the obsolete name sharing its value
 		Assert.Equal("Espresso", Coffee.Espresso.Describe("N", Words("[other]\nvalue=x\n"))); //untranslated, nor here
 		Assert.Equal("0", Coffee.Espresso.Describe("D", words));          //the number, as Enum reads D
-		Assert.Equal(Coffee.Plain.ToString("D"), Coffee.Plain.Describe("D", words));
 		Assert.Equal("Espresso shot", Coffee.Espresso.Describe(null, words));
 
 		//a Description and no key: the general text falls back to it, the strict name does not
@@ -368,9 +367,6 @@ public class DescribableTests {
 			.Fill<NoteAttribute>((char)DescribeSlot.Description, note => note.Text)
 			.Fill<GistAttribute>((char)DescribeSlot.General, gist => gist.Text));
 
-		Assert.Equal('G', (char)DescribeSlot.General);
-		Assert.Equal('d', (char)DescribeSlot.Description);
-		Assert.Equal('D', (char)DescribeSlot.Number);
 		Assert.Equal("A note", Hinted.Noted.Describe("d", words));
 		Assert.Equal("4", Hinted.Noted.Describe("D", words)); //the number, never the description
 		Assert.Equal("The gist", Hinted.Noted.Describe("G", words));

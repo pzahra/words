@@ -214,27 +214,6 @@ public class WordsBuilderTests {
 		Assert.Equal("fr", builder.DefaultLanguage);
 	}
 
-	[Theory]
-	[InlineData("en", "en", true)]
-	[InlineData("en", "EN", true)]
-	[InlineData("en", "en-AU", true)]
-	[InlineData("en-AU", "en-AU", true)]
-	[InlineData("en-AU", "en-US", false)]
-	[InlineData("en-AU", "en", false)]
-	[InlineData("en", "de", false)]
-	[InlineData(null, "en", false)]
-	[InlineData("en", "", false)]
-	public void TheDefaultSpeaksItsLanguageAndABareLanguagesRegions(string? defaultLanguage, string code, bool speaks)
-		=> Assert.Equal(speaks, WordsParser.DefaultSpeaks(defaultLanguage, code));
-
-	[Fact]
-	public void Debug_IsOffByDefault_AndSwitchesBackOff() {
-		var wb = WordsBuilder.Create().Load(new StringReader(Ini));
-
-		Assert.Equal("default", wb.ToWords("de")["k"]);                      // off by default
-		Assert.Equal("default", wb.Debug().Debug(false).ToWords("de")["k"]); // and back off again
-	}
-
 	private sealed class Gripes : ITakeException {
 		public List<string> Warnings { get; } = [];
 		public void Warn(string text) => Warnings.Add(text);

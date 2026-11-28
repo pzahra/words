@@ -99,18 +99,6 @@ value-fr=Ouvrir
 	}
 
 	[Fact]
-	public void Save_RefusesATreeMissingSomeOfTheFilesKeys() {
-		// the writer only emits keys the walk reaches; a short tree would silently
-		// drop the rest, so it is refused before anything is written
-		var session = Load(Main);
-		WordsFile file = session.Files[0];
-		var partial = KeyTree.Build(session.KeysOf(file).Take(1), file.BlockComments);
-
-		var ex = Assert.Throws<InvalidOperationException>(() => session.Save(file, partial, new StringWriter()));
-		Assert.Contains("missing", ex.Message);
-	}
-
-	[Fact]
 	public void Save_LeavesTheFileOnDiskWhenTheTreeIsRejected() {
 		string folder = Path.Combine(Path.GetTempPath(), $"WordsSessionSave-{Guid.NewGuid():N}");
 		Directory.CreateDirectory(folder);

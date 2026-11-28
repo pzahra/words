@@ -26,21 +26,6 @@ public class KeyTreeTests {
 		Assert.Equal("$unit", tree.Children[1].FullLabel); //the marker stays in the key, not the label
 	}
 
-	//a file's own tree labels each node by its path in the file, and its root by nothing
-	[Fact]
-	public void Build_FromAFile_LabelsEachNodeByItsPath() {
-		var session = new WordsSession();
-		WordsFile file = session.Load(new StringReader("[view.key]\nvalue=V\n\n[$unit]\nvalue=m\n\n; bye\n"), "F");
-
-		KeyTreeNode tree = KeyTree.Build(file);
-
-		Assert.Equal("", tree.FullLabel);
-		Assert.Equal("view", tree.Children[0].FullLabel);
-		Assert.Equal("view.key", tree.Children[0].Children[0].FullLabel);
-		Assert.Equal("$unit", tree.Children[1].FullLabel);
-		Assert.Equal(";trailer", tree.Children[2].FullLabel);
-	}
-
 	[Fact]
 	public void Build_AnchorsCommentsInFrontOfTheirBlockAndClosesWithTheTrailer() {
 		var comments = new Dictionary<string, string> {

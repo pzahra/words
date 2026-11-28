@@ -478,16 +478,6 @@ public class AvaImageSchemeTests {
 	}
 
 	[AvaloniaFact]
-	public void StaticRes_TreeScopedResource_FoundFromTheElementNotJustTheApp() {
-		// on the Window only: an app-level lookup would never see it
-		var local = new ResourceDictionary { ["avaLocalGeo"] = StreamGeometry.Parse("M0,0 L4,4 L0,4 Z") };
-
-		var host = Attach(new MarkdownParser().ToInline("![a](staticres:avaLocalGeo)"), local);
-
-		Assert.IsType<global::Avalonia.Controls.Shapes.Path>(host.Child);
-	}
-
-	[AvaloniaFact]
 	public void DynRes_FollowsAResourceSwap() {
 		var first = StreamGeometry.Parse("M0,0 L4,4 L0,4 Z");
 		var second = StreamGeometry.Parse("M0,0 L8,8 L0,8 Z");

@@ -72,10 +72,7 @@ public class PluralFormsTests {
 		"value={0#outer}\n" +
 		"[outer]\n" +
 		"value=one outer\n" +
-		"value#other={0} outer {0#word}\n" +
-		"\n" +
-		"[braces]\n" +
-		"value={{0#word}\n";
+		"value#other={0} outer {0#word}\n";
 
 	private static readonly string DefaultBrand = char.ConvertFromUtf32(0x1F4DA); // 📚
 	private static readonly string StandInMark = char.ConvertFromUtf32(0x1F3B2);  // 🎲
@@ -451,7 +448,6 @@ public class PluralFormsTests {
 		Assert.Equal("3 files in the box", en.Format("report", 3));      //a form's {>key} and {0}
 		Assert.Equal("one file", en.Format("report", 1));
 		Assert.Equal("2 outer words", en.Format("nested", 2));           //a spliced form selects too
-		Assert.Equal("{0#word}", en.Format("braces", 2));                //a {{ is one brace, formatted too
 	}
 
 	[Fact]

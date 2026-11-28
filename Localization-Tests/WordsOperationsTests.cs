@@ -38,6 +38,26 @@ public class WordsOperationsTests {
 	}
 
 	[Fact]
+	public void WordsOperations_MergeTakesEachLanguagesContextAndCommentWithItsValue() {
+		// the key's own context and comment stay the base's; a language's come with its value from its source
+		var a = FileA();
+		a["title"].Context = "base context";
+		a["title"].Comment = "base comment";
+		a["title"].Entries["en"] = new WordsEntry { Value = "EN title", Context = "en context", Comment = "en comment" };
+		var b = FileB();
+		b["title"].Context = "not this";
+		b["title"].Entries["fr"] = new WordsEntry { Value = "FR title", Context = "fr context", Comment = "fr comment" };
+
+		var merged = WordsOperations.Merge(a, From("fr", b), out _);
+
+		Assert.NotNull(merged);
+		WordsKey title = merged["title"];
+		Assert.Equal(("base context", "base comment"), (title.Context, title.Comment));
+		Assert.Equal(("EN title", "en context", "en comment"), (title.Entries["en"].Value, title.Entries["en"].Context, title.Entries["en"].Comment));
+		Assert.Equal(("FR title", "fr context", "fr comment"), (title.Entries["fr"].Value, title.Entries["fr"].Context, title.Entries["fr"].Comment));
+	}
+
+	[Fact]
 	public void WordsOperations_MergeRefusesMismatchedKeySets() {
 		var french = FileB();
 		french["extra"] = Key("extra", "spurious");

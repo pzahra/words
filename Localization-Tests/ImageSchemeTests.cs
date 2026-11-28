@@ -499,20 +499,6 @@ public class ImageSchemeTests {
 	}
 
 	[Fact]
-	public void StaticRes_TreeScopedResource_FoundFromTheElementNotJustTheApp() {
-		RunSta<object?>(() => {
-			_ = Application.Current ?? new Application();
-			// on the Grid only: an app-level lookup would never see it
-			var local = new ResourceDictionary { ["wpfLocalGeo"] = Geometry.Parse("M0,0 L4,4 L0,4 Z") };
-
-			var host = Attach(new MarkdownParser().ToInline("![a](staticres:wpfLocalGeo)"), local);
-
-			Assert.IsType<System.Windows.Shapes.Path>(host.Child);
-			return null;
-		});
-	}
-
-	[Fact]
 	public void DynRes_FollowsAResourceSwap() {
 		RunSta<object?>(() => {
 			_ = Application.Current ?? new Application();

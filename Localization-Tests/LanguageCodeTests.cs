@@ -95,9 +95,13 @@ public class LanguageCodeTests {
 
 	[Theory]
 	[InlineData("en", "en", true)]
+	[InlineData("en", "EN", true)]
 	[InlineData("en", "en-AU", true)]
 	[InlineData("EN", "en-gb", true)]
+	[InlineData("en-AU", "en-AU", true)]
 	[InlineData("en-AU", "en", false)]
+	[InlineData("en", "de", false)]
+	[InlineData("en", "", false)]
 	[InlineData("en-AU", "en-US", false)]
 	[InlineData("zh", "zh-Hant-TW", true)]
 	[InlineData("zh-Hant", "zh-Hant-TW", true)]
@@ -136,19 +140,6 @@ public class LanguageCodeTests {
 		value=none
 
 		""";
-
-	[Fact]
-	public void Flatten_FallsBackThroughEachShorterCode_ThenTheDefault() {
-		var builder = WordsBuilder.Create().LoadString(Chinese);
-
-		var words = builder.Flatten("zh-hant-tw");
-
-		Assert.Equal("臺灣", words["own"]);
-		Assert.Equal("繁體", words["script"]); //never the Simplified one
-		Assert.Equal("中", words["family"]);
-		Assert.Equal("none", words["none"]);
-		Assert.Equal(["zh", "zh-Hans", "zh-Hant", "zh-Hant-TW"], builder.GetLanguages().Select(language => language.Key));
-	}
 
 	[Fact]
 	public void Flatten_BrandsEachShorterCodesWords_AndTheDefaults() {

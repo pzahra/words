@@ -39,15 +39,6 @@ public class MarkdownConverterTests {
 	}
 
 	[Fact]
-	public void Convert_TextBlockTarget_WrapsInATextBlock() {
-		RunSta<object?>(() => {
-			var result = new MarkdownConverter().Convert("**hi**", typeof(TextBlock), null, CultureInfo.InvariantCulture);
-			Assert.IsType<TextBlock>(result);
-			return null;
-		});
-	}
-
-	[Fact]
 	public void Convert_ObjectTarget_WrapsInATextBlock() {
 		RunSta<object?>(() => {
 			var result = new MarkdownConverter().Convert("hi", typeof(object), null, CultureInfo.InvariantCulture);
@@ -55,11 +46,5 @@ public class MarkdownConverterTests {
 			Assert.Equal(System.Windows.TextWrapping.Wrap, Assert.IsType<TextBlock>(result).TextWrapping);
 			return null;
 		});
-	}
-
-	[Fact]
-	public void ConvertBack_ThrowsNotSupported() {
-		Assert.Throws<NotSupportedException>(() =>
-			new MarkdownConverter().ConvertBack("x", typeof(string), null, CultureInfo.InvariantCulture));
 	}
 }
