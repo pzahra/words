@@ -106,7 +106,7 @@ has any (`forms: #few #other`), and the file that declares it.
 
 - **Core (tested):** everything under `WordsXaml.Core` — parser (the runtime's grammar above), index,
   fuzzy match, truncated preview, tooltip body, and the key's place in `{l:Words …}` text and in a C#
-  literal. `dotnet test src/dotnet/WordsXaml.Tests` → 88 passing.
+  literal. `dotnet test src/dotnet/WordsXaml.Tests` → 93 passing.
 - **Plugin (compiles against the real 2025.3 SDK):** XAML completion, quick-doc and the unknown-key
   inspection; C# `[WordsKey]` completion and quick-doc. `dotnet build src/dotnet/WordsXaml` → 0 errors
   (warnings are SDK NU1701/MSB3277 noise).

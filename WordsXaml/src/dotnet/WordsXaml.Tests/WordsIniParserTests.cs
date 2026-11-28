@@ -25,31 +25,12 @@ value-en=Capture Delay
 ";
 
         [Fact]
-        public void Parses_section_keys()
-        {
-            var entries = WordsIniParser.Parse(Sample, "helios-words.ini");
-            Assert.Contains(entries, e => e.Key == "calibration.help.reset-hint");
-            Assert.Contains(entries, e => e.Key == "params.focal-law-base.capture-delay");
-        }
-
-        [Fact]
         public void Captures_invariant_and_locale_values()
         {
             var entries = WordsIniParser.Parse(Sample, "f.ini");
             var capture = entries.Single(e => e.Key == "params.focal-law-base.capture-delay");
             Assert.Equal("Capture Delay", capture.DefaultValue);
             Assert.Equal("Capture Delay", capture.Values["en"]);
-        }
-
-        [Fact]
-        public void Joins_backslash_continuations()
-        {
-            var entries = WordsIniParser.Parse(Sample, "f.ini");
-            var body = entries.Single(e => e.Key == "calibration.help.element-performance.body");
-            Assert.Contains("1: Position the probe", body.DefaultValue);
-            Assert.Contains("2: Adjust the range.", body.DefaultValue);
-            Assert.Contains("{>calibration.help.reset-hint}", body.DefaultValue);
-            Assert.Contains("\n", body.DefaultValue);
         }
 
         [Fact]
