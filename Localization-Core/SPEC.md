@@ -1103,73 +1103,50 @@ it should.
 
 ## Avalonia 12
 
-`PatTech.Localization.Avalonia` takes Avalonia `[11.0, 12.0)`. Avalonia 12 is
-another binary interface: the same assembly names for the same targets, so one
-package cannot carry a build for each, and a NuGet reference cannot pick by
-the version of another. Avalonia 12 support is a package of its own,
-`PatTech.Localization.Avalonia12`, named for its major because the next ones
-are likely to need the same split.
+Words for Avalonia ships as two packages: `PatTech.Localization.Avalonia` takes
+Avalonia `[11.0, 12.0)`, and `PatTech.Localization.Avalonia12` takes `[12.0,
+13.0)`. An app references one or the other.
 
 **One source, built twice.** `Localization-Ava12` compiles `Localization-Ava`'s
-sources and its `Converters.axaml` against Avalonia `[12.0, 13.0)`, built
-against 12.0 as the other is against 11.0, under an `AVALONIA12` symbol. Both
-packages keep the assembly name `PatTech.Localization.Avalonia`, its
-namespaces and the `https://github.com/pzahra/words` XAML namespace, so moving
-an app between them is a package swap and nothing else; an app references one
-or the other. They ship at one `ApiVersion`, released with Core and WPF.
+sources and its `Converters.axaml` against Avalonia 12.0, as the other builds
+against 11.0, under an `AVALONIA12` symbol. Both keep the assembly name
+`PatTech.Localization.Avalonia`, its namespaces and the
+`https://github.com/pzahra/words` XAML namespace, so moving an app between them
+is a package swap and nothing else. They ship at one `ApiVersion`, with Core and
+WPF: an `api/` tag packs both, the readme says which to take, and the agent
+skill names both.
 
-**What differs.** Measured by building the sources against 12.1.6, then 12.0.0:
-two places break, a third follows Avalonia 12's word to libraries, and nothing
-else the library touches changes.
-- Avalonia 12 removes `IBinding`; `BindingBase` replaces it. The extension's
-  bound key and `WordsInline.Args` take a `BindingBase` in the 12 build, so
-  `Args`' element type is the one difference in the public surface.
+**What differs.**
+- Avalonia 12 removes `IBinding` for `BindingBase`. The extension's bound key
+  and `WordsInline.Args` take a `BindingBase` in the 12 build, so `Args`'
+  element type is the one difference in the public surface.
 - `Converter`, `ConverterParameter`, `ConverterCulture`, `Mode` and
-  `StringFormat` are no longer on `BindingBase`: `ReflectionBinding`,
+  `StringFormat` are not on Avalonia 12's `BindingBase`: `ReflectionBinding`,
   `CompiledBinding` and `MultiBinding` each declare their own, and
-  `TemplateBinding` its own but `StringFormat`. Under `{l:Words}`, the 12 build wraps a reflection binding (`Binding` is
-  one) and a compiled binding, each by its own members, and hands any other on
-  as it is; `ConverterCulture` is read directly, where 11 reflects for it,
-  since 11.0 lacks it.
-- A library posts to its object's own `Dispatcher` in Avalonia 12, which 11.0
-  does not have: the 12 build's `WordsInline` does, and 11 keeps
+  `TemplateBinding` its own but `StringFormat`. Under `{l:Words}`, the 12 build
+  wraps a reflection binding (`Binding` is one) and a compiled binding, each by
+  its own members, and hands any other on as it is. It reads `ConverterCulture`
+  directly, where 11 reflects for it.
+- The 12 build's `WordsInline` posts to its own `Dispatcher`; 11 posts to
   `Dispatcher.UIThread`.
 
 Avalonia 12 compiles a XAML `{Binding}` by default, so an app writing
 `{l:Words {Binding Status}}` gives the view an `x:DataType`, as any compiled
 binding asks, or writes `{ReflectionBinding}`. The readme says so.
 
-**Tests.** Avalonia 12's headless host runs on xUnit v3, and Avalonia 11's on
-v2. The Avalonia tests move out of `Localization-Tests` into
-`Localization-Ava.Tests` (xUnit 2, Avalonia 11), and `Localization-Ava12.Tests`
-compiles the same files (xUnit 3, Avalonia 12, under `AVALONIA12`), so both
-packages pass the same tests, each a step of CI's. The helpers they share with
-the WPF and Core tests are linked from there; WPF and Core stay where they are.
-A test that makes a control runs on Avalonia's thread: once the headless app is
-up, a control made off it throws.
+`Sample-Ava` runs on Avalonia 12, on the 12 package. When Avalonia 11 support
+is dropped, `PatTech.Localization.Avalonia` is deprecated on NuGet, pointing at
+the newest `.AvaloniaNN`, and gets no further release.
 
-**The samples.** `Sample-Ava` moves to Avalonia 12 on the new package before
-anything else uses it, dropping `Avalonia.Diagnostics`, which Avalonia 12
-removes and the sample references without calling. It already compiles its
-bindings by default. The 11 package is covered by its tests.
-
-**The 11 package keeps its name.** `PatTech.Localization.Avalonia` stays on
-Avalonia 11, so an app on it updates where it stands; NuGet has no alias, and
-a rename would leave every such app to swap the package or quietly stop
-getting fixes. When Avalonia 11 support is dropped, the package is deprecated
-on NuGet, pointing at the newest `.AvaloniaNN`, and gets no further release.
-
-**Order.** The second project and the three differences, building both
-(built); `Sample-Ava` on Avalonia 12 on it, before anything else uses it
-(built); the Avalonia tests split and passing on both majors (built); the release
-pipeline packing both on an `api/` tag, with the readme saying which to take
-(built); and the skill naming both (built).
-
-**Tests.** Each package passes the Avalonia tests on its own major: `{l:Words}`
-over a reflection and a compiled binding, converted and not, live and not;
-`WordsInline` with bound arguments; the converters, images and links as they
-stand. The 12 package's assembly answers the same XAML namespace, and
-`Sample-Ava` runs on it.
+**Tests.** The Avalonia tests are `Localization-Ava.Tests` (xUnit 2, Avalonia
+11), and `Localization-Ava12.Tests` compiles the same files (xUnit 3, Avalonia
+12, under `AVALONIA12`), each a step of CI's; the helpers they share with the
+WPF and Core tests are linked from `Localization-Tests`. A test that makes a
+control runs on Avalonia's thread. Each package passes them on its own major:
+`{l:Words}` over a reflection and a compiled binding, converted and not, live
+and not; `WordsInline` with bound arguments; the converters, images and links.
+The 12 package's assembly answers the same XAML namespace, and `Sample-Ava` runs
+on it.
 
 ## One trigger per synchronization context
 
