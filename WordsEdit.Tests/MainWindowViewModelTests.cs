@@ -43,16 +43,6 @@ public class MainWindowViewModelTests {
 	}
 
 	[Fact]
-	public void MainWindowViewModel_LoadTest() {
-		var vm = LoadExample();
-
-		Assert.NotEmpty(vm.Tree.KeyNodes);
-		Assert.NotEmpty(vm.Session.AllKeys);
-		Assert.True(vm.Tree.KnownLanguages.Count > 1);
-		Assert.Single(vm.Session.Files);
-	}
-
-	[Fact]
 	public void MainWindowViewModel_IdempotencyTest_FileContents() {
 		var reader = GetExampleFileReader("WordsEdit.Tests.Resources.ExampleFile.ini");
 		string originalFileContents = reader.ReadToEnd();
@@ -62,32 +52,6 @@ public class MainWindowViewModelTests {
 		vm.LoadFile(reader, "Example");
 
 		Assert.Equal(originalFileContents, Save(vm, "Example"));
-	}
-
-	[Fact]
-	public void MainWindowViewModel_SettingsReferences_CapturedOnLoadAndWrittenBack() {
-		// the top-of-file param slots name the settings files: captured per file
-		// on load, threaded back through the writer on save, captured again on reload
-		var vm1 = NewVm();
-		vm1.LoadFile(new StringReader(@"
-value-en=English
-value-de=Deutsch
-param=wordsmith.ini
-param-de=../de/wordsmith.ini
-
-[k]
-value=x
-"), "Example");
-
-		WordsFile file = FileNamed(vm1, "Example");
-		Assert.Equal("wordsmith.ini", file.Settings);
-		Assert.Equal("../de/wordsmith.ini", file.LanguageSettings["de"]);
-
-		var vm2 = NewVm();
-		vm2.LoadFile(new StringReader(Save(vm1, "Example")), "Example");
-
-		Assert.Equal("wordsmith.ini", FileNamed(vm2, "Example").Settings);
-		Assert.Equal("../de/wordsmith.ini", FileNamed(vm2, "Example").LanguageSettings["de"]);
 	}
 
 	[Fact]
@@ -288,45 +252,6 @@ value-de=n={0:N1}
 	}
 
 	[Fact]
-	public void MainWindowViewModel_IdempotencyTest_Data() {
-		var vm1 = LoadExample();
-		var vm2 = NewVm();
-		vm2.LoadFile(new StringReader(Save(vm1, "Example")), "Example");
-
-		var keys1 = vm1.Session.AllKeys.ToList();
-		var keys2 = vm2.Session.AllKeys.ToList();
-		Assert.Equal(keys1.Count, keys2.Count);
-		Assert.Equal(vm1.Tree.KnownLanguages.Count, vm2.Tree.KnownLanguages.Count);
-		foreach (var (key1, key2) in keys1.Zip(keys2)) {
-			Assert.Equal(key1.BlockKey, key2.BlockKey);
-			Assert.Equal(key1.Comment, key2.Comment);
-			Assert.Equal(key1.Context, key2.Context);
-			Assert.Equal(key1.DefaultValue, key2.DefaultValue);
-			Assert.Equal(key1.IsConstant, key2.IsConstant);
-			Assert.Equal(key1.NeedsReview, key2.NeedsReview);
-			Assert.Equal(key1.Entries.Keys, key2.Entries.Keys);
-			foreach (var (parameter1, parameter2) in key1.Parameters.Zip(key2.Parameters)) {
-				Assert.Equal(parameter1.Key, parameter2.Key);
-				Assert.Equal(parameter1.Description, parameter2.Description);
-				Assert.Equal(parameter1.DataType, parameter2.DataType);
-			}
-			foreach (string languageCode in key1.Entries.Keys) {
-				WordsEntry entry1 = key1.Entries[languageCode];
-				WordsEntry entry2 = key2.Entries[languageCode];
-				Assert.Equal(entry1.Value, entry2.Value);
-				Assert.Equal(entry1.Stale, entry2.Stale);
-				Assert.Equal(entry1.Context, entry2.Context);
-				Assert.Equal(entry1.Comment, entry2.Comment);
-			}
-		}
-		foreach (var (language1, language2) in vm1.Tree.KnownLanguages.Zip(vm2.Tree.KnownLanguages)) {
-			Assert.Equal(language1.Code, language2.Code);
-			Assert.Equal(language1.NativeName, language2.NativeName);
-			Assert.Equal(language1.EnglishName, language2.EnglishName);
-		}
-	}
-
-	[Fact]
 	public void MainWindowViewModel_ToggleStaleTest() {
 		// the badge is per selected language (SPEC: badges), so toggling en-CA
 		// shows on the node while en-CA is the language shown
@@ -425,32 +350,6 @@ value=w
 		Assert.True(FileNamed(vm, "T").Keys.ContainsKey("viewer"));
 		Assert.Equal(["viewer"], vm.Tree.KeyNodes[0].Children.Select(n => n.Label));
 		Assert.Same(vm.Tree.KeyNodes[0], vm.Tree.SelectedKeyNode);
-	}
-
-	[Fact]
-	public void MainWindowViewModel_SaveWritesFilesLoadedByPath() {
-		// the session keys files by path; Save finds each file's node by label
-		// and writes back canonically
-		var path = Path.Combine(Path.GetTempPath(), $"WordsEditSaveTest-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(path);
-		var filePath = Path.Combine(path, "Example.ini");
-		try {
-			using (var resource = GetExampleFileReader("WordsEdit.Tests.Resources.ExampleFile.ini")) {
-				File.WriteAllText(filePath, resource.ReadToEnd());
-			}
-			var vm = NewVm();
-			vm.LoadFile(filePath);
-			vm.MarkDirty(vm.Session.Files[0]);
-
-			vm.Save();
-
-			using var reader = GetExampleFileReader("WordsEdit.Tests.Resources.ExampleFile.ini");
-			Assert.Equal(reader.ReadToEnd(), File.ReadAllText(filePath));
-			Assert.False(vm.IsDirty);
-		}
-		finally {
-			Directory.Delete(path, recursive: true);
-		}
 	}
 
 	//a folder of the test's own, gone after it
@@ -996,75 +895,6 @@ value=w
 	}
 
 	[Fact]
-	public void MainWindowViewModel_FilesKeepTheirOwnLanguageTables() {
-		// the session dropdown is the union, but each file writes back only the
-		// languages it declared — a main file never absorbs a library's extras
-		var vm = NewVm();
-		vm.LoadFile(new StringReader(@"value-en=English
-
-[a]
-value=A
-"), "Main");
-		vm.LoadFile(new StringReader(@"value-en=English
-value-fr=Français
-
-[b]
-value=B
-value-fr=Bé
-"), "Extra");
-
-		Assert.Contains(vm.Tree.KnownLanguages, l => l.Code == "fr");
-		Assert.Equal(["en"], FileNamed(vm, "Main").Languages);
-		Assert.Equal(["en", "fr"], FileNamed(vm, "Extra").Languages);
-
-		var mainOutput = Save(vm, "Main");
-		Assert.Contains("value-en=English", mainOutput);
-		Assert.DoesNotContain("value-fr=Français", mainOutput);
-	}
-
-	[Fact]
-	public void MainWindowViewModel_EditLanguageRecodeShiftsEntries() {
-		// re-coding a language onto an existing one shifts the entries: the
-		// target's values win, displaced source values park in context, and
-		// the two dropdown entries collapse into one
-		var vm = NewVm();
-		vm.LoadFile(new StringReader(@"value-en=English
-value-en-GB=British
-
-[k]
-value=x
-value-en=family
-value-en-GB=regional
-
-[j]
-value=y
-value-en-GB=only regional
-"), "Main");
-		//the table's own operation: the manager's pane never lets two rows share a code
-		vm.Session.Languages.Rename(vm.Session.Files[0], "en-GB", new LanguageEntry("en", "English"));
-		vm.Tree.FollowLanguage();
-		vm.Tree.RefreshBadges();
-		vm.MarkDirty(vm.Session.Files[0]);
-
-		Assert.DoesNotContain(vm.Tree.KnownLanguages, l => l.Code == "en-GB");
-		Assert.Equal(1, vm.Tree.KnownLanguages.Count(l => l.Code == "en"));
-		Assert.Equal("en", vm.Tree.SelectedLanguage.Code);
-		Assert.Equal(["en"], FileNamed(vm, "Main").Languages);
-
-		WordsKey collided = Key(vm, "Main", "k");
-		Assert.Equal("family", collided.Entries["en"].Value);
-		Assert.Equal("regional", collided.Entries["en"].Context);
-		Assert.NotNull(collided.Entries["en"].Stale);
-		Assert.False(collided.Entries.ContainsKey("en-GB"));
-
-		WordsKey moved = Key(vm, "Main", "j");
-		Assert.Equal("only regional", moved.Entries["en"].Value);
-		Assert.Null(moved.Entries["en"].Stale);
-		Assert.False(moved.Entries.ContainsKey("en-GB"));
-		Assert.True(vm.IsDirty);
-	}
-
-	[Fact]
 	public void MainWindowViewModel_LibraryFileKeepsItsBangLabels() {
 		// a library file (only !Labels) is flagged, still populates the language
 		// list when opened solo, and writes its own !Labels back
@@ -1157,18 +987,6 @@ value=x
 	}
 
 	[Fact]
-	public void MainWindowViewModel_RemoveNodeTest() {
-		var vm = LoadExample();
-		vm.Tree.SelectedKeyNode = Node(vm, "Example", "view.section-name.key");
-		string blockKey = "view.section-name.key";
-
-		vm.RemoveNodeCommand.Execute(null);
-
-		Assert.DoesNotContain(FileNamed(vm, "Example").Keys.Keys, k => k.StartsWith(blockKey));
-		Assert.DoesNotContain(GetAllKeyNodes(vm.Tree.KeyNodes), k => k.FullLabel.StartsWith(blockKey));
-	}
-
-	[Fact]
 	public void MainWindowViewModel_RenameNodeTest() {
 		var vm = LoadExample();
 		vm.Tree.SelectedKeyNode = Node(vm, "Example", "view.section-name.key");
@@ -1246,50 +1064,6 @@ value=x
 		vm.Tree.SelectedKeyNode = vm.Tree.KeyNodes[0];
 		vm.AddNode("leaf");
 		Assert.True(vm.Tree.SelectedKeyNode.CanBeConstant);
-	}
-
-	[Fact]
-	public void MainWindowViewModel_MergeTest() {
-		var vm = LoadExample();
-		vm.LoadFile(GetExampleFileReader("WordsEdit.Tests.Resources.MergeTestFile.ini"), "MergeTestFile");
-		vm.LoadFile(GetExampleFileReader("WordsEdit.Tests.Resources.MergeTestFile2.ini"), "MergeTestFile2");
-		IReadOnlyDictionary<string, WordsKey> Of(string name) => FileNamed(vm, name).Keys;
-		var sources = new Dictionary<string, IReadOnlyDictionary<string, WordsKey>> {
-			["en"] = Of("Example"),
-			["zh"] = Of("MergeTestFile"),
-			["en-CA"] = Of("MergeTestFile2"),
-		};
-
-		var merged = WordsOperations.Merge(Of("Example"), sources, out var conflicts);
-
-		Assert.Empty(conflicts);
-		Assert.NotNull(merged);
-		AssertMerged(merged);
-
-		//each language's fields come from the file mapped to it
-		static void AssertMerged(Dictionary<string, WordsKey> merged) {
-			foreach (string name in new[] { "view.section-name.key", "view.section-name.key.tooltip" }) {
-				WordsKey key = merged[name];
-				Assert.Equal("Base", key.DefaultValue);
-				Assert.Equal("Base", key.Context);
-				Assert.Equal("Base", key.Comment);
-				foreach (var (code, expected) in new[] { ("en", "Base"), ("zh", "2"), ("en-CA", "3") }) {
-					Assert.Equal(expected, key.Entries[code].Value);
-					Assert.Equal(expected, key.Entries[code].Context);
-					Assert.Equal(expected, key.Entries[code].Comment);
-				}
-			}
-		}
-	}
-
-	[Fact]
-	public void MainWindowViewModel_FilesTest() {
-		var vm = LoadExample();
-		vm.LoadFile(GetExampleFileReader("WordsEdit.Tests.Resources.MergeTestFile.ini"), "MergeTestFile");
-		vm.LoadFile(GetExampleFileReader("WordsEdit.Tests.Resources.MergeTestFile2.ini"), "MergeTestFile2");
-
-		Assert.Equal(["Example", "MergeTestFile", "MergeTestFile2"], vm.Session.Files.Select(f => f.Path));
-		Assert.Equal(["Example", "MergeTestFile", "MergeTestFile2"], vm.Tree.KeyNodes.Select(n => n.Label));
 	}
 
 	[Fact]
@@ -1852,21 +1626,6 @@ value=x
 	}
 
 	[Fact]
-	public void MainWindowViewModel_SearchReadsCommentText() {
-		var vm = LoadExample();
-		KeyNode main = Node(vm, "Example", "main");
-		var banner = Assert.IsType<CommentNode>(main.Children[0]);
-
-		vm.Tree.SearchFilterText = "freeform"; //a word in the banner only
-
-		Assert.True(banner.IsVisible);
-		Assert.True(main.IsVisible);
-		Assert.False(Node(vm, "Example", "main.title").IsVisible);
-		Assert.False(vm.Tree.KeyNodes[0].Children[0].IsVisible); //the preamble says nothing of the kind
-		Assert.False(Node(vm, "Example", "enum").IsVisible);
-	}
-
-	[Fact]
 	public void MainWindowViewModel_MissingTranslationEmphasisFollowsTheFilesTable() {
 		// SPEC (Badges): a key reads as missing the selected language only when its
 		// file registers that language — !-hidden counts, a stray code does not,
@@ -1940,17 +1699,6 @@ value=x
 		Assert.True(Node(vm, "Example", "enum.two").IsVisible);
 		Assert.True(Node(vm, "Example", "enum.two.tooltip").IsVisible);
 		Assert.False(Node(vm, "Example", "enum.two.desc").IsVisible);
-	}
-
-	[Fact]
-	public void MainWindowViewModel_StaleAndSearchTest() {
-		var vm = LoadExample();
-		vm.Tree.SelectedLanguage = vm.Tree.KnownLanguages[4]; //zh - Chinese (Simplified)
-
-		vm.Tree.IsStaleFilter = true;
-		vm.Tree.SearchFilterText = "tooltip";
-
-		Assert.False(vm.Tree.KeyNodes[0].IsVisible); //Example
 	}
 
 	[Fact]

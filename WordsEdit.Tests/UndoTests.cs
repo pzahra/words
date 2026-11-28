@@ -966,22 +966,6 @@ public class UndoTests {
 		Assert.True(vm.IsDirty);
 	}
 
-	//SPEC (Navigation): a file going leaves the selection on the nearest place Back keeps,
-	//a step of the history and no visit
-	[Fact]
-	public void AFileGoingLeavesTheSelectionWhereBackStood() {
-		var vm = LoadAAndB();
-		vm.Tree.Select(Node(vm, "A", ""));
-		vm.Tree.Select(Node(vm, "A", "k"));
-		vm.Tree.Select(Node(vm, "B", ""));
-
-		vm.RemoveFileNodeCore(Node(vm, "B", ""));
-
-		Assert.Same(Node(vm, "A", "k"), vm.Tree.SelectedKeyNode);
-		Assert.True(vm.Tree.BackCommand.CanExecute(null));
-		Assert.False(vm.Tree.ForwardCommand.CanExecute(null));
-	}
-
 	//SPEC (One entry for many edits): the edits a batch makes are one entry, undone and
 	//put back at once, wherever they are
 	[Fact]

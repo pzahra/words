@@ -725,13 +725,12 @@ value-de=y
 		Assert.False(dialog.AddKeyCommand.CanExecute(null));
 	}
 
-	//a name is one segment of the runtime's grammar: any script's letters, UAX #31's
+	//a name is one segment of the runtime's grammar, any script's letters (UAX #31's), as
+	//Core's key-name tests have it in full: here only that the dialog asks the grammar
 	[Theory]
 	[InlineData("हिंदी", true)]
-	[InlineData("می‌خواهم", true)]
 	[InlineData("a😀", false)]
-	[InlineData("café", false)]
-	public void KeyNameDialog_TakesAnyScriptsLetters_InNfc(string name, bool valid) {
+	public void KeyNameDialog_AsksTheRuntimesGrammar(string name, bool valid) {
 		var (vm, _) = Load();
 		var dialog = new KeyNameViewModel(vm, null) { KeyName = name };
 
