@@ -47,14 +47,24 @@ public class WordsOperationsTests {
 		var b = FileB();
 		b["title"].Context = "not this";
 		b["title"].Entries["fr"] = new WordsEntry { Value = "FR title", Context = "fr context", Comment = "fr comment" };
+		var c = new Dictionary<string, WordsKey> {
+			["title"] = Key("title", "", ("de", "DE title")),
+			["body"] = Key("body", "", ("de", "DE body")),
+		};
+		c["title"].Entries["de"].Context = "de context";
+		c["title"].Entries["de"].Comment = "de comment";
+		var sources = new Dictionary<string, IReadOnlyDictionary<string, WordsKey>> { ["fr"] = b, ["de"] = c };
 
-		var merged = WordsOperations.Merge(a, From("fr", b), out _);
+		var merged = WordsOperations.Merge(a, sources, out var conflicts);
 
 		Assert.NotNull(merged);
+		Assert.Empty(conflicts);
 		WordsKey title = merged["title"];
 		Assert.Equal(("base context", "base comment"), (title.Context, title.Comment));
 		Assert.Equal(("EN title", "en context", "en comment"), (title.Entries["en"].Value, title.Entries["en"].Context, title.Entries["en"].Comment));
 		Assert.Equal(("FR title", "fr context", "fr comment"), (title.Entries["fr"].Value, title.Entries["fr"].Context, title.Entries["fr"].Comment));
+		Assert.Equal(("DE title", "de context", "de comment"), (title.Entries["de"].Value, title.Entries["de"].Context, title.Entries["de"].Comment));
+		Assert.Equal(("FR body", "DE body"), (merged["body"].Entries["fr"].Value, merged["body"].Entries["de"].Value));
 	}
 
 	[Fact]

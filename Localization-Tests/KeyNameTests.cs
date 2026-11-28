@@ -59,6 +59,7 @@ public class KeyNameTests {
 	[InlineData("x=y")]
 	[InlineData(";z")]
 	[InlineData("a:b")]
+	[InlineData("a]b")] //no header could name it
 	[InlineData("{a}")]
 	[InlineData(">a")]
 	[InlineData(".a")]

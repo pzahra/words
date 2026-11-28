@@ -12,7 +12,6 @@
   <ItemGroup>
     <None Remove="Resources\ExampleFile.ini" />
     <None Remove="Resources\MergeTestFile.ini" />
-    <None Remove="Resources\MergeTestFile2.ini" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,7 +19,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </EmbeddedResource>
     <EmbeddedResource Include="Resources\MergeTestFile.ini" />
-    <EmbeddedResource Include="Resources\MergeTestFile2.ini" />
   </ItemGroup>
 
   <ItemGroup>

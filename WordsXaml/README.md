@@ -32,7 +32,7 @@ src/
     WordsXaml.Core/          SDK-FREE, tested core.
       Ini/WordsEntry.cs         one resolved key (values per language, plural forms, source line)
       Ini/WordsIniParser.cs     the *words.ini grammar, as the runtime's WordsParser reads it
-      Ini/WordsIndex.cs         key -> entry map, fuzzy Match(), RenderPreview() (one-line, truncated)
+      Ini/WordsIndex.cs         key -> entry map, completion levels, RenderPreview() (one-line, truncated)
       Ini/WordsQuickDoc.cs      the tooltip body: key, preview, forms, file
       Sites/MarkupKeys.cs       the key in {l:Words …} text: positional, Key=, quoted; at a caret
       Sites/LiteralKeys.cs      the key inside a C# string literal's quotes
@@ -105,7 +105,7 @@ has any (`forms: #few #other`), and the file that declares it.
 ## Status
 
 - **Core (tested):** everything under `WordsXaml.Core` — parser (the runtime's grammar above), index,
-  fuzzy match, truncated preview, tooltip body, and the key's place in `{l:Words …}` text and in a C#
+  completion levels, truncated preview, tooltip body, and the key's place in `{l:Words …}` text and in a C#
   literal. `dotnet test src/dotnet/WordsXaml.Tests` → 91 passing.
 - **Plugin (compiles against the real 2025.3 SDK):** XAML completion, quick-doc and the unknown-key
   inspection; C# `[WordsKey]` completion and quick-doc. `dotnet build src/dotnet/WordsXaml` → 0 errors

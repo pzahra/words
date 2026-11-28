@@ -236,9 +236,8 @@ namespace PatTech.Localization.Authoring {
 		///     parameters (<c>0</c>, <c>1</c>…) fill the positional slots, the rest go by
 		///     name, and a plural selector (<c>{0#word}</c>) picks its form by the values,
 		///     in the dictionary's language. An item with no value shows marked,
-		///     <c>#{3}#</c>, a malformed brace as written, each with a warning, and a
-		///     format its value rejects throws <see cref="FormatException"/>: what the host
-		///     would see.
+		///     <c>#{3}#</c>, and so does one whose format its value rejects; a malformed
+		///     brace shows as written; each warns. That is what the host would see.
 		/// </summary>
 		/// <param name="words">The dictionary to look the key up in.</param>
 		/// <param name="key">The key whose words to format.</param>
