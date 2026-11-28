@@ -191,27 +191,6 @@ public class IniWriterTests {
 	}
 
 	[Fact]
-	public void IniWriter_CutStrategyCannotBreakTheChain() {
-		// a strategy that never cuts where it should still yields a correct file:
-		// blocks outside the current base always force a full header
-		var tree = new FakeNode("",
-			new FakeNode("one",
-				new FakeNode("one.a")),
-			new FakeNode("two",
-				new FakeNode("two.a")));
-		Dictionary<string, WordsKey> allKeys = new() {
-			["one.a"] = new WordsKey("one.a") { DefaultValue = "1A" },
-			["two.a"] = new WordsKey("two.a") { DefaultValue = "2A" },
-		};
-
-		var ini = Write(tree, allKeys, IniWriter.NeverCuts);
-
-		var reloaded = Reload(ini);
-		Assert.Equal("1A", reloaded["one.a"].DefaultValue);
-		Assert.Equal("2A", reloaded["two.a"].DefaultValue);
-	}
-
-	[Fact]
 	public void GroupCuts_OneKeyedDescendant_KeepsItsFullHeader() {
 		// a single block doesn't pay for the bare header (which would reload as
 		// an extra empty key)

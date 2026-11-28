@@ -190,15 +190,6 @@ namespace PatTech.Localization.Authoring {
 			return true;
 		}
 
-		/// <summary>
-		///     Moves <paramref name="key"/> (and everything below it) under
-		///     <paramref name="newParent"/>, keeping its last segment — marker and
-		///     all; an empty parent is the top of the file. Same all-or-nothing
-		///     contract as <see cref="TryRename(IDictionary{string, WordsKey}, string, string, out HashSet{string})"/>.
-		/// </summary>
-		public static bool TryMove(IDictionary<string, WordsKey> keys, string key, string newParent, out HashSet<string> collisions)
-			=> TryRename(keys, key, KeyTree.Join(newParent, LastSegment(key)), out collisions);
-
 		/// <summary>The text after the last dot: <c>group.$key</c> gives <c>$key</c>, and a name without one is its own.</summary>
 		public static string LastSegment(string key) => key[(key.LastIndexOf('.') + 1)..];
 
@@ -240,27 +231,19 @@ namespace PatTech.Localization.Authoring {
 		}
 
 		/// <summary>
-		///     Try <paramref name="values"/> on <paramref name="text"/> (a rendered
-		///     value) exactly the way a host app formats it: numbered parameters
-		///     (<c>0</c>, <c>1</c>…) fill the positional slots, the rest go by name
-		///     through <see cref="Words.FormatByName(IFormatProvider?, string, object?, object?[])"/>, which reads a dictionary by name.
-		///     An item with no value shows marked, <c>#{3}#</c>, a malformed brace as
-		///     written, each with a warning, and a format its value rejects throws
-		///     <see cref="FormatException"/>: what the host would see.
+		///     Try <paramref name="values"/> on <paramref name="key"/>'s words in
+		///     <paramref name="words"/> exactly the way a host app formats them: numbered
+		///     parameters (<c>0</c>, <c>1</c>…) fill the positional slots, the rest go by
+		///     name, and a plural selector (<c>{0#word}</c>) picks its form by the values,
+		///     in the dictionary's language. An item with no value shows marked,
+		///     <c>#{3}#</c>, a malformed brace as written, each with a warning, and a
+		///     format its value rejects throws <see cref="FormatException"/>: what the host
+		///     would see.
 		/// </summary>
-		/// <param name="text">The template.</param>
+		/// <param name="words">The dictionary to look the key up in.</param>
+		/// <param name="key">The key whose words to format.</param>
 		/// <param name="values">What the code would pass, by parameter name (<see cref="ReadInputs"/>).</param>
 		/// <param name="provider">The culture to format in.</param>
-		public static string FormatSample(string text, IReadOnlyDictionary<string, object?> values, IFormatProvider? provider = null) {
-			var (named, positional) = Arguments(values);
-			return Words.FormatByName(provider, text, named, positional);
-		}
-
-		/// <summary>
-		///     The same, looked up in <paramref name="words"/> by <paramref name="key"/>,
-		///     so a plural selector (<c>{0#word}</c>) picks its form by the values, in
-		///     the dictionary's language, as a host app's <c>Format</c> would.
-		/// </summary>
 		public static string FormatSample(IWords words, string key, IReadOnlyDictionary<string, object?> values, IFormatProvider? provider = null) {
 			var (named, positional) = Arguments(values);
 			return words.FormatByName(provider, key, named, positional);

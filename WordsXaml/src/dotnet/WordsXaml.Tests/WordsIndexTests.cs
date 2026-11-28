@@ -71,22 +71,6 @@ value=Capture Delay
         }
 
         [Fact]
-        public void Match_is_prefix_first()
-        {
-            var index = Build();
-            var keys = index.Match("calibration").ToList();
-            Assert.All(keys, k => Assert.StartsWith("calibration", k.Key));
-            Assert.Equal(2, keys.Count);
-        }
-
-        [Fact]
-        public void Match_is_case_insensitive_substring()
-        {
-            var index = Build();
-            Assert.Contains(index.Match("CAPTURE"), e => e.Key == "params.focal-law-base.capture-delay");
-        }
-
-        [Fact]
         public void RenderPreview_leaves_tokens_verbatim()
         {
             // Icon/cross-ref tokens are intentionally NOT expanded; they show as-is.

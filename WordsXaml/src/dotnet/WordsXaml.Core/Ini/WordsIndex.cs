@@ -45,16 +45,6 @@ namespace WordsXaml.Ini
 
         public bool TryGet(string key, out WordsEntry entry) => _byKey.TryGetValue(key, out entry);
 
-        /// <summary>Prefix/substring matches for a completion query, ordered prefix-first then alphabetical.</summary>
-        public IEnumerable<WordsEntry> Match(string query)
-        {
-            query ??= string.Empty;
-            return _byKey.Values
-                .Where(e => e.Key.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
-                .OrderByDescending(e => e.Key.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-                .ThenBy(e => e.Key, StringComparer.Ordinal);
-        }
-
         /// <summary>
         /// Returns the entries directly under <paramref name="committedPrefix"/> collapsed to a single
         /// tree level: one branch per distinct next segment (drill-down, insert text ends with '.') plus

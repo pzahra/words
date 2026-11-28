@@ -110,12 +110,6 @@ namespace PatTech.Localization.Authoring {
 	}
 
 	public sealed class IniWriter(TextWriter writer, ICutStrategy? cutStrategy = null) : IDisposable, IAsyncDisposable {
-		private sealed class ChainOnly : ICutStrategy {
-			public bool Cuts(IKeyTreeNode node, int depth) => false;
-		}
-		/// <summary>A strategy that never cuts: only parent→child chains compress.</summary>
-		public static ICutStrategy NeverCuts { get; } = new ChainOnly();
-
 		//a StreamWriter's own default: no BOM, and text it can't encode throws
 		internal static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 

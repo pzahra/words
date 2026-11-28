@@ -125,8 +125,7 @@ last full header is written as one dot-relative `[.suffix]`; an
 `ICutStrategy` decides where extra full-header cuts go. The default (`GroupCuts`) writes a bare `[group]` header at a keyless
 group gathering two or more keyed blocks, the shape a hand-author uses; the
 bare header reloads as an empty key (accepted tradeoff), and a group whose
-keys all sit under a deeper cut keeps no header of its own. Pass
-`IniWriter.NeverCuts` for plain chaining. Comment placement is canonicalized
+keys all sit under a deeper cut keeps no header of its own. Comment placement is canonicalized
 too: a `;` run between fields hoists above its block; comments in the
 language section join the preamble.
 

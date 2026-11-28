@@ -388,7 +388,7 @@ verbatim, raw, unterminated or empty literal, and none in an interpolated, UTF-8
 literal. `WordsIndexTests` covers the committed prefix, one level of branches with
 their counts, drilling in, leaves with previews, the key's own casing, the preview's
 truncation, its verbatim tokens and its unescaping, an unknown key, a key with forms
-alone, the tooltip's HTML, and the fuzzy `Match`, which completion does not use. The SDK
+alone, and the tooltip's HTML. The SDK
 glue has no automated tests.
 
 ## The plugin's reader

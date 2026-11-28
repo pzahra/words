@@ -246,25 +246,6 @@ public class WordsOperationsTests {
 	}
 
 	[Fact]
-	public void WordsOperations_MoveKeepsTheLastSegmentMarkerAndAll() {
-		var keys = Keys("F.g.$c", "F.g.$c.sub", "F.h");
-
-		Assert.True(WordsOperations.TryMove(keys, "F.g.$c", "F.h", out _));
-
-		Assert.Equal(["F.h", "F.h.$c", "F.h.$c.sub"], keys.Keys.Order(StringComparer.Ordinal));
-
-		//and a move onto an occupied name is refused as a whole
-		keys = Keys("F.g.c", "F.h.c");
-		Assert.False(WordsOperations.TryMove(keys, "F.g.c", "F.h", out var collisions));
-		Assert.Equal(["F.h.c"], collisions);
-		Assert.True(keys.ContainsKey("F.g.c"));
-
-		//an empty parent is the top of the file
-		Assert.True(WordsOperations.TryMove(keys, "F.g.c", "", out _));
-		Assert.Equal(["F.h.c", "c"], keys.Keys.Order(StringComparer.Ordinal));
-	}
-
-	[Fact]
 	public void WordsOperations_RenameIntoAnotherStore_TakesTheKeysAcross_AndNeverOverwrites() {
 		// a drag from one file into another: the keys leave the one and join the other
 		var from = Keys("g.a", "g.a.tip", "g.b");
@@ -311,22 +292,6 @@ public class WordsOperationsTests {
 		Assert.False(keys["F.foo"].IsConstant);
 		Assert.Equal(["F.$foo", "F.foo"], keys.Keys.Order(StringComparer.Ordinal));
 		Assert.Null(WordsOperations.SetConstant(keys, "F.missing", true));
-	}
-
-	[Fact]
-	public void WordsOperations_FormatSampleFillsNumberedAndNamedParameters() {
-		Dictionary<string, object?> values = new() { ["0"] = 22.0, ["Top"] = 1.2345, ["1"] = "one" };
-
-		var text = WordsOperations.FormatSample("{0:N1} {1} N{Top:g2} {Nope}", values, System.Globalization.CultureInfo.InvariantCulture);
-
-		Assert.Equal("22.0 one N1.2 #{Nope}#", text);
-	}
-
-	[Fact]
-	public void WordsOperations_FormatSampleSurvivesMetacharacters() {
-		// a parameter named with regex metacharacters used to throw from the
-		// pattern the editor built; now names are only ever looked up
-		Assert.Equal("plain", WordsOperations.FormatSample("plain", new Dictionary<string, object?> { ["a+(b)"] = "x" }));
 	}
 
 	[Fact]
