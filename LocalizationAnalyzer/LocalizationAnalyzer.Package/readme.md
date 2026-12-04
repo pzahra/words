@@ -49,12 +49,23 @@ warning PTL002: 'main.greetng' is not a known words key
 <AdditionalFiles Include="Assets\words.ini" />
 ```
 
-Without a `*words.ini` among the AdditionalFiles, PTL002 stays quiet.
+The files get the same once-over. A value that names a key, as a reference
+(`{>main.greetng}`), a constant (`{$unit}`) or a plural selector (`{0#file}`), is
+checked against what the files declare, and reported in the ini, at the brace:
+
+```
+words.ini(12,18): warning PTL003: 'main.greetng' is not a known words key
+```
+
+A library whose words lean on keys its host declares hands the host's file over
+too, or switches PTL003 off with `<NoWarn>` and keeps PTL002.
+
+Without a `*words.ini` among the AdditionalFiles, PTL002 and PTL003 stay quiet.
 
 ## Getting it
 
 You usually don't have to. `PatTech.Localization.Core` depends on this package,
-so anything already using Words gets `[Localized]`, `[WordsKey]` and both rules
+so anything already using Words gets `[Localized]`, `[WordsKey]` and the rules
 for free. To put the attributes on strings in a project that doesn't otherwise
 use Words, reference it directly:
 
@@ -62,7 +73,7 @@ use Words, reference it directly:
 <PackageReference Include="PatTech.Localization.Analyzer" Version="1.5.0" />
 ```
 
-It adds the PTL001 and PTL002 analyzers and a small `PatTech.Localization.dll`
+It adds the PTL001, PTL002 and PTL003 analyzers and a small `PatTech.Localization.dll`
 that defines `[Localized]` and `[WordsKey]`, and nothing else — no other package
 dependencies come along.
 

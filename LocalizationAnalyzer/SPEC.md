@@ -1,21 +1,22 @@
 # Words analyzer and Rider plugin — what they check and offer
 
-The analyzer is the `PatTech.Localization.Analyzer` package: two Roslyn rules, PTL001 on
-`[Localized]` and PTL002 on `[WordsKey]`, and the small assembly that defines both
-attributes. The Rider plugin, WordsXaml (under `../WordsXaml/`), offers the same keys as
+The analyzer is the `PatTech.Localization.Analyzer` package: three Roslyn rules, PTL001 on
+`[Localized]`, PTL002 on `[WordsKey]` and PTL003 on the keys a words file names, and the
+small assembly that defines both attributes. The Rider plugin, WordsXaml (under `../WordsXaml/`), offers the same keys as
 completion and tooltips in the editor, in XAML and in C#, and squiggles an unknown key
 where the compiler cannot look; it ships on the analyzer's release track. Neither
 references the runtime: each copies the runtime's reading of a `words.ini`, and the
 runtime's spec ([../Localization-Core/SPEC.md](../Localization-Core/SPEC.md)), its *Key
 names* and *Plural forms* above all, is the grammar both follow. Wordsmith, which writes
 the files, has its own ([../WordsEdit/SPEC.md](../WordsEdit/SPEC.md)), as does `words`, the
-command line ([../WordsCli/SPEC.md](../WordsCli/SPEC.md)). Everything up to
-*Planned upgrades* is what the two do today; the last part is what they do not do yet.
+command line ([../WordsCli/SPEC.md](../WordsCli/SPEC.md)). A section is what the two do
+today, unless *Planned, not built.* stands under its heading: then it is the shape the
+change takes when it is built.
 
 ## Where the words come from
 
-**The analyzer's files.** PTL002 checks keys against the `*words.ini` files a project hands
-its compilation as AdditionalFiles: any whose path ends in `words.ini`, case aside, so
+**The analyzer's files.** PTL002 and PTL003 check keys against the `*words.ini` files a
+project hands its compilation as AdditionalFiles: any whose path ends in `words.ini`, case aside, so
 `words.ini`, `framework-words.ini` and `sample-words.ini` all count.
 
 ```xml
@@ -25,15 +26,16 @@ its compilation as AdditionalFiles: any whose path ends in `words.ini`, case asi
 The convention is to name every words file `*words.ini`; a file named otherwise is never
 read. Wordsmith, LocalizedSample and the samples hand theirs over this way. The keys of
 every file go into one set, read once per compilation. With no such file, or none that
-declares a key, the rule registers nothing and stays silent, so a project that keeps its
+declares a key, the rules register nothing and stay silent, so a project that keeps its
 words elsewhere never sees a false positive.
 
-**Read as the runtime reads.** The analyzer cannot reference Core, so `WordsIniKeys` copies
-`WordsParser`'s patterns as written there, and ports its key-name check: UAX #31's
-identifier characters in the runtime's profile, in NFC, a code point at a time. The
-characters' categories are those of the .NET the analyzer runs in, and Visual Studio's
-.NET Framework may not know letters newer than its Unicode, where `dotnet build` does.
-Only names matter; values are never kept.
+**Read as the runtime reads.** The analyzer cannot reference Core, so `WordsIniReader`
+copies `WordsParser`'s patterns as written there, and `WordsIniKeys` ports its key-name
+check: UAX #31's identifier characters in the runtime's profile, in NFC, a code point at a
+time. The characters' categories are those of the .NET the analyzer runs in, and Visual
+Studio's .NET Framework may not know letters newer than its Unicode, where `dotnet build`
+does. Names are kept for both rules, and for PTL003 the plural forms the files write and
+the values a runtime renders, each with its place in its file (*PTL003*).
 
 - A header is `[name]` at the start of its line, the name as written, untrimmed:
   `  [indented]` is no header, and `[ spaced ]` names ` spaced `. Text after the `]` is
@@ -70,7 +72,8 @@ own to lean on, and the plugin inside Rider's backend; neither can load Core. Co
 runtime's patterns keeps "a key the code may name" and "a key the app will find" the
 same: a block the runtime skips with `WP:NAME` must not satisfy the analyzer, and a line
 the runtime reads as a continuation must not declare a key. Both copies say so beside
-their patterns: keep them in step.
+their patterns: keep them in step. The analyzer's tests, which may reference Core where
+the analyzer may not, hold its copies against the runtime's own.
 
 **Tests.** `WordsKeyAnalyzerTests` reads a header whose name is none as no key, its child
 too, with `[x#y]`, an untrimmed `[ spaced ]` and an indented header among them; `[]`
@@ -78,7 +81,11 @@ leaves no base for a child; a `[.early]` before any full header is no key; a con
 no children; the line after a continued field is no header, whether the field is a
 value, a comment or a language's, ends in `\` or `_`, or runs over two lines, while `\\`
 and `__` continue nothing; and with no
-`*words.ini` the rule is silent. `WordsIndexTests` merges a key from two files per
+`*words.ini` the rule is silent. `RuntimeParityTests` holds the analyzer's ports against
+Core: a key's name is one to both or to neither; a file's kept values and forms are the
+runtime's, joined and unescaped alike, under each line break; and a value's braces name
+the same keys at the same places, over a corpus and over 50,000 values strung from the
+grammar's tokens by a fixed seed. `WordsIndexTests` merges a key from two files per
 language and form, the later file winning and the first file kept.
 
 ## PTL001: `[Localized]`
@@ -240,7 +247,7 @@ LocalizedSample builds with one PTL001 and one PTL002 on purpose, against its
 ## Release tracking and the package
 
 **The rules' record.** `AnalyzerReleases.Shipped.md` lists PTL001 under Release 1.0 and
-PTL002 under Release 1.4.0; `AnalyzerReleases.Unshipped.md` is empty. A new rule goes
+PTL002 under Release 1.4.0; `AnalyzerReleases.Unshipped.md` holds PTL003. A new rule goes
 into Unshipped and moves under a release's heading when that release is cut. The files
 are a record kept by hand: the analyzer project does not hand them to its build as
 AdditionalFiles, so the release-tracking analyzers do not check them.
@@ -255,7 +262,7 @@ AdditionalFiles, so the release-tracking analyzers do not check them.
   to a `packages.config` project.
 
 It declares no dependencies and is no development dependency. Core references it with
-`PrivateAssets="none"`, so every app on Words gets both rules and both attributes without
+`PrivateAssets="none"`, so every app on Words gets the rules and both attributes without
 asking, and a project that does not use Words can reference it alone.
 
 **The hand-pinned consumers.** Core (and WPF and Avalonia through it), Wordsmith,
@@ -464,19 +471,57 @@ pulls in the SDK, and builds through `WordsXaml.slnx` or Gradle.
 
 ---
 
-# Planned upgrades
+## PTL003: keys named inside the files
 
-Not built. Each section here is the shape the change takes when it is.
+The files name keys too. A value's reference, `{>key}`, its constant, `{$name}`, and its
+selector, `{0#word}`, each render `#key#` at run time when no file declares the key.
+PTL003 ("Unknown words key in a words.ini", the same category, a warning, on by default)
+checks each against what the files declare (*Where the words come from*) and reports it
+where the file writes it, from its `{` to its `}`.
 
-## References checked inside the ini files
+**The values.** Those a runtime renders: a key's `value` and its plural forms, the
+default's and each language's, read as the runtime holds them, continuation lines joined
+and the file's escapes collapsed. Nothing else is looked into: a label at the top of the
+file; a constant's value, which is text; `comment`, `context`, `param` and `stale`; a
+field whose language is no code; a form that is no CLDR category, or `#one`; and every
+field under a block that is no key, or under `[]`.
 
-The ini files name keys too: a value's `{>key}` reference renders `#key#` at run time when
-no file declares the key, and nothing checks it before then. The analyzer already holds
-the files, so the check belongs there: each `{>key}`, resolved as the runtime resolves it
-(`{>.sub}` against its own block), checked against the declared keys with PTL002's
-grammar and reported at its line in the file.
+**The pieces.** `WordsIniTemplate` reads a value's braces as the runtime's
+`WordsTemplate` reads them (the runtime's *One pass for every brace*). An escaped brace,
+`{{`, opens nothing, and a brace that opens nothing takes what it holds with it, so the
+`{>fmt}` in `{0:{>fmt}}` is not a reference here either.
+
+**The check.** A relative key resolves against the key whose words hold it, `{>.sub}`
+under `[app]` reading `app.sub`, and is reported by the name it resolves to.
+
+- A selector names a key, which a header must declare.
+- A reference or a constant names an entry: a key, or one form of it, as `{>word#other}`,
+  which some language's `value#other` must write. No file writes `#one`, so
+  `{>word#one}` is reported.
+- A name no key can have, `{>a b}`, is reported as no key name.
+
+The messages are `'app.missing' is not a known words key` and `'a b' is not a words key
+name: keys are dotted segments of any script's letters and digits, '_' and '-', in NFC`,
+PTL002's without its word on forms, since a reference may name one.
+
+**A rule of its own.** A library's words may name keys its host's file declares, constants
+above all, while its compilation sees its own file alone. It hands the host's file over
+too, as Sample-Shared does with a sample's `framework-words.ini`, or turns PTL003 off and
+keeps PTL002 on its code.
+
+**Tests.** `WordsIniReferenceTests`: a reference, a relative one, a constant, a selector
+and a named form pass on what is declared, in the default and in a translation; an
+unknown one is reported at its braces by the name it resolves to, a form no language
+writes and `#one` among them; a name that is none is reported as none; nothing a runtime
+does not render is checked, an escaped brace and a malformed one included; a continued
+value is read as the runtime joins it, a reference on a continuation line, after a
+collapsed escape and split across a `_` continuation each reported where written; a key
+another file declares is known; with PTL003 turned off PTL002 still reports; and a file
+named otherwise is not read.
 
 ## PTL002 by operations
+
+*Planned, not built.*
 
 PTL002 walks syntax, and misses four shapes:
 
@@ -493,12 +538,16 @@ of syntax covers them in one pass.
 
 ## Faster prefix and marker lookups
 
+*Planned, not built.*
+
 The prefix check scans every key for each built key, and the marker lookup walks the
 override and interface chain afresh at every site: about 8 s for 1,000 checks of absent
 prefixes against 100,000 keys. Keys sorted once per compilation make a prefix check a
 binary search, and each symbol's answer cached makes the marker lookup once per symbol.
 
 ## PTL001 where it does not look yet
+
+*Planned, not built.*
 
 PTL001 checks the arguments of an invocation and assignments, and nothing else; its
 documentation says so. These would bring it level with PTL002's reach: a constructor's, an indexer's and an attribute's arguments bound to a
@@ -507,12 +556,16 @@ statement and expression body checked as an assignment to that return value is.
 
 ## RenderText's base key as a prefix
 
+*Planned, not built.*
+
 `RenderText`'s `baseKey` is no key, so it stays unmarked. Its relative references read
 `baseKey.sub`, though, so a base that no key starts with is as likely a typo as a built
 key's wrong start. Checked as a built key's fixed start is, and never exactly, a wrong
 base is caught while a base with no value of its own stays quiet.
 
 ## The plugin's index
+
+*Planned, not built.*
 
 - An empty block, or one with plural forms alone, counts as a known key, since the index
   makes an entry at the header. The runtime holds no plain value for either, so its

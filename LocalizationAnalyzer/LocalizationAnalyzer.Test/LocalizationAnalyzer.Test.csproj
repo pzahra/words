@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LocalizationAnalyzer\LocalizationAnalyzer.csproj" />
+    <!-- the runtime, which the analyzer cannot reference and ports: the tests compare the two -->
+    <ProjectReference Include="..\..\Localization-Core\Localization-Core.csproj" />
   </ItemGroup>
 
 </Project>

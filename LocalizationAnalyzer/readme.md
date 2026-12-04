@@ -31,7 +31,7 @@ expressions, and flags only the arms that misbehave. `null`, `default`, `""` and
 
 | Project | What it does |
 |---|---|
-| `LocalizationAnalyzer` | The Roslyn analyzers themselves (rules PTL001 and PTL002). |
+| `LocalizationAnalyzer` | The Roslyn analyzers themselves (rules PTL001, PTL002 and PTL003). |
 | `LocalizationAnalyzer.Package` | Packs the analyzers and the `LocalizedAttribute` and `WordsKeyAttribute` into the `PatTech.Localization.Analyzer` NuGet package. |
 | `LocalizationAnalyzer.Test` | MSTest suite that feeds the analyzer little programs and checks it complains at the right ones. |
 | `LocalizationAnalyzer.Vsix` | Debug harness. F5 launches an experimental Visual Studio (`/rootsuffix Roslyn`) with the analyzer installed, breakpoints and all. It only deploys when built inside Visual Studio, so `dotnet build` stays happy. |

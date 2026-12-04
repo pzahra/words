@@ -11,9 +11,9 @@ using Microsoft.CodeAnalysis.Operations;
 namespace LocalizationAnalyzer
 {
     /// <summary>
-    /// Roslyn analyzer for rule PTL002: a compile-time-constant string supplied to a
-    /// <c>[PatTech.Localization.WordsKey]</c> target must be a key declared in a
-    /// <c>*words.ini</c>.
+    /// Roslyn analyzer for the rules on a key's name. PTL002: a compile-time-constant string
+    /// supplied to a <c>[PatTech.Localization.WordsKey]</c> target must be a key declared in a
+    /// <c>*words.ini</c>. PTL003: so must each key a value in one of those files names.
     /// </summary>
     /// <remarks>
     /// The counterpart to <see cref="LocalizationAnalyzer"/> (which validates the value
@@ -22,7 +22,11 @@ namespace LocalizationAnalyzer
     /// analyzer stays silent. Only constant strings are checked — runtime expressions are
     /// left alone. Method, constructor, indexer and attribute arguments and property/field
     /// assignments are covered. A member that overrides or implements a marked one counts
-    /// as marked, so an <c>IWords</c> implementation need not repeat the attribute.
+    /// as marked, so an <c>IWords</c> implementation need not repeat the attribute. In the
+    /// files themselves, each reference (<c>{&gt;key}</c>), constant (<c>{$name}</c>) and
+    /// selector (<c>{0#word}</c>) a rendered value holds is checked where it is written, under
+    /// a rule of its own, so a library whose words are completed by its host's file can turn
+    /// that off and keep its code checked.
     /// </remarks>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public class WordsKeyAnalyzer : DiagnosticAnalyzer
@@ -80,14 +84,53 @@ namespace LocalizationAnalyzer
                     isEnabledByDefault: true,
                     description: Description);
 
-        /// <summary>The PTL002 descriptors this analyzer can report (exact key, leading-prefix, and no key name).</summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
-            = ImmutableArray.Create(UnknownKeyDiagnostic, UnknownKeyPrefixDiagnostic, InvalidKeyDiagnostic);
+        /// <summary>The diagnostic ID for PTL003 warnings.</summary>
+        public const string ReferenceDiagnosticId = "PTL003";
+        /// <summary>The short title shown for PTL003 diagnostics.</summary>
+        public const string ReferenceTitle = "Unknown words key in a words.ini";
+        /// <summary>The long-form description of what PTL003 enforces.</summary>
+        public const string ReferenceDescription = "A reference, a constant or a selector in a words.ini value must name a key a words.ini declares.";
 
         /// <summary>
-        /// Loads the key set once per compilation from the <c>*words.ini</c> AdditionalFiles, then (only
-        /// if any keys were found) registers callbacks for invocations, object creations, element accesses
-        /// (indexers, <c>?[...]</c> included), attributes, and assignments.
+        /// Fires when a value in a <c>*words.ini</c> names, in a reference, a constant or a selector,
+        /// a key no file declares, or in a reference a form (<c>{&gt;word#few}</c>) no language writes.
+        /// </summary>
+        public static readonly DiagnosticDescriptor UnknownReferenceDiagnostic
+            = new DiagnosticDescriptor(
+                    ReferenceDiagnosticId,
+                    ReferenceTitle,
+                    "'{0}' is not a known words key",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: ReferenceDescription);
+
+        /// <summary>
+        /// Fires when a value in a <c>*words.ini</c> names, in a reference, a constant or a selector,
+        /// what can't be a key's name. A reference may name a form (<c>{&gt;word#other}</c>), so this
+        /// says nothing of forms, where <see cref="InvalidKeyDiagnostic"/> does.
+        /// </summary>
+        public static readonly DiagnosticDescriptor InvalidReferenceDiagnostic
+            = new DiagnosticDescriptor(
+                    ReferenceDiagnosticId,
+                    ReferenceTitle,
+                    "'{0}' is not a words key name: keys are dotted segments of any script's letters and digits, '_' and '-', in NFC",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: ReferenceDescription);
+
+        /// <summary>
+        /// The descriptors this analyzer can report: PTL002's for code (exact key, leading prefix and
+        /// no key name) and PTL003's for a words.ini (unknown key and no key name).
+        /// </summary>
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
+            = ImmutableArray.Create(UnknownKeyDiagnostic, UnknownKeyPrefixDiagnostic, InvalidKeyDiagnostic, UnknownReferenceDiagnostic, InvalidReferenceDiagnostic);
+
+        /// <summary>
+        /// Reads the <c>*words.ini</c> AdditionalFiles once per compilation, then (only if any keys were
+        /// found) registers callbacks for invocations, object creations, element accesses (indexers,
+        /// <c>?[...]</c> included), attributes, and assignments, and for each of the files themselves.
         /// </summary>
         /// <param name="context">The analysis context to register callbacks on.</param>
         public override void Initialize(AnalysisContext context)
@@ -97,7 +140,8 @@ namespace LocalizationAnalyzer
 
             context.RegisterCompilationStartAction(start =>
             {
-                var keys = WordsIniKeys.Load(start.Options.AdditionalFiles, start.CancellationToken);
+                var words = WordsIniReader.Load(start.Options.AdditionalFiles, start.CancellationToken);
+                var keys = words.Keys;
                 if (keys.Count == 0)
                 {
                     // No words.ini available to validate against — stay silent rather than warn on everything.
@@ -112,7 +156,69 @@ namespace LocalizationAnalyzer
                         SyntaxKind.ElementBindingExpression);
                 start.RegisterSyntaxNodeAction(c => AnalyzeAttribute(c, keys), SyntaxKind.Attribute);
                 start.RegisterSyntaxNodeAction(c => AnalyzeAssignment(c, keys), SyntaxKind.SimpleAssignmentExpression);
+                start.RegisterAdditionalFileAction(c => AnalyzeIni(c, words));
             });
+        }
+
+        /// <summary>
+        /// PTL003, a <c>*words.ini</c>'s own keys: each reference, constant and selector in a value a runtime
+        /// renders, resolved as the runtime resolves it (<c>{&gt;.sub}</c> against the key whose words
+        /// hold it) and reported where the file writes it.
+        /// </summary>
+        private static void AnalyzeIni(AdditionalFileAnalysisContext context, WordsIniSet words)
+        {
+            WordsIniFile file = null;
+            foreach (var candidate in words.Files)
+            {
+                if (ReferenceEquals(candidate.File, context.AdditionalFile) || candidate.File.Path == context.AdditionalFile.Path)
+                {
+                    file = candidate;
+                    break;
+                }
+            }
+            var source = file is null ? null : context.AdditionalFile.GetText(context.CancellationToken);
+            if (source is null)
+            {
+                return;
+            }
+
+            foreach (var value in file.Values)
+            {
+                foreach (var reference in WordsIniTemplate.References(value.Text))
+                {
+                    var target = reference.Kind == WordsIniReferenceKind.Constant ? reference.Key : Relative(reference.Key, value.Key);
+                    var problem = ProblemWith(words, reference.Kind, target);
+                    if (problem != null)
+                    {
+                        var span = value.SpanOf(reference.Start, reference.Length);
+                        var location = Location.Create(context.AdditionalFile.Path, span, source.Lines.GetLinePositionSpan(span));
+                        context.ReportDiagnostic(Diagnostic.Create(problem, location, target));
+                    }
+                }
+            }
+        }
+
+        /// <summary><c>.sub</c> under <paramref name="baseKey"/>, as the runtime resolves a relative key.</summary>
+        private static string Relative(string key, string baseKey)
+            => !key.StartsWith(".", StringComparison.Ordinal) ? key : baseKey.Length == 0 ? key.Substring(1) : baseKey + key;
+
+        /// <summary>
+        /// What is wrong with a key a value names, if anything. A selector picks among a key's forms,
+        /// so it names a key; a reference or a constant reads an entry, a key's plain value or one
+        /// form of it (<c>word#other</c>), which some language has to write.
+        /// </summary>
+        private static DiagnosticDescriptor ProblemWith(WordsIniSet words, WordsIniReferenceKind kind, string target)
+        {
+            var mark = kind == WordsIniReferenceKind.Selector ? -1 : target.IndexOf('#');
+            if (mark > 0)
+            {
+                return !WordsIniKeys.IsKeyName(target.Substring(0, mark)) ? InvalidReferenceDiagnostic
+                    : !words.Forms.Contains(target) ? UnknownReferenceDiagnostic
+                    : null;
+            }
+            return !WordsIniKeys.IsKeyName(target) ? InvalidReferenceDiagnostic
+                : !words.Keys.Contains(target) ? UnknownReferenceDiagnostic
+                : null;
         }
 
         private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
