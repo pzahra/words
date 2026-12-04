@@ -3,12 +3,11 @@
 The Words police. It makes sure your Words are actually Words.
 
 Mark a parameter, property or field with `[Localized]` and the analyzer
-checks that what a method call passes it, or an assignment stores in it, is
-localized too — a Words lookup, another `[Localized]` member, or a call to a
-method marked `[return: Localized]`, its promise that what it returns is
-localized (taken at its word: the returns aren't checked, and nor yet are a
-constructor's, an indexer's or an attribute's arguments). Hand it a raw string
-literal and you get:
+checks that whatever it is handed is localized too — a Words lookup, another
+`[Localized]` member, or a call to a method marked `[return: Localized]`. It
+looks wherever the handing happens: the arguments of a call, a constructor, an
+indexer or an attribute, assignments, initializers and defaults. Hand it a raw
+string literal and you get:
 
 ```
 warning PTL001: Parameter `message` in method `WriteLocal` expects a localized value
@@ -26,6 +25,10 @@ static void WriteLocal([Localized] string message) { ... }
 It looks through parentheses, `await`, casts, `!`, conditionals, and switch
 expressions, and flags only the arms that misbehave. `null`, `default`, `""` and
 `string.Empty` go through untouched: no text at all isn't text you forgot to translate.
+
+An array is its elements, each one checked. And `[return: Localized]` is a promise
+taken at its word, with one exception: a method that makes it and then returns a
+constant string gets the warning too, since a literal was never anybody's translation.
 
 ## What's in this folder
 

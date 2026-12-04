@@ -93,17 +93,39 @@ language and form, the later file winning and the first file kept.
 `[Localized]` marks a parameter, property, field or return value as wanting localized
 text. PTL001 ("Expecting localized value", category `PatTech.Localization`, a warning, on
 by default) is reported at each expression handed to a marked parameter, property or
-field that is not localized itself.
+field that is not localized itself, and at a constant string a marked method returns.
 
-**Where it looks.** The arguments of an invocation that bind to a marked parameter:
-positional, named, and each argument a `params` parameter takes. An `out` parameter is
-passed by, since it receives rather than gives. Simple and `+=` assignments to a marked
-property or field, and, inside a method, to its own marked `ref` or `out` parameter. The
-message names the target: ``Parameter `message` in method `WriteLocal` expects a localized
-value``, ``Property `ViewModel.Message` expects a localized value``, or the same for a
-field. An assignment through a `ref` or `out` parameter names the parameter and its
-method as an argument does, a local function's by its own name. A constructor's, an indexer's or an attribute's arguments are not looked at, and
-neither is what a `[return: Localized]` method returns. Generated code is skipped.
+**Where it looks.** Wherever a marked target is handed a value, read off the compiler's
+operations, where each argument is bound to its parameter already. The arguments that bind
+to a marked parameter of a method, a constructor or an indexer: positional, named, each
+argument a `params` parameter gathers, and an extension method's receiver, which is its
+first argument. A constructor is one called by `new T(…)`, by a target-typed `new(…)` or by
+an attribute's `[Caption("…")]`; an indexer is read through `?[…]` too. An `out` parameter
+is passed by, since it receives rather than gives. Simple and `+=` assignments to a marked
+property or field, in a statement, an object initializer, a `with` or an attribute's
+`Name = value`, and, inside a method, to its own marked `ref` or `out` parameter. What a
+marked field, property or parameter is declared with: an initializer, and a parameter's
+default, checked where it is written and not at the calls that leave the argument out. An
+array or a collection handed to a marked target, written as `new[] { … }`, `{ … }` or
+`[ … ]`, is its elements, each checked on its own; a spread is passed by. Generated code is
+skipped.
+
+**The messages** name the target: ``Parameter `message` in method `WriteLocal` expects a
+localized value``, ``Parameter `title` of `Banner`'s constructor expects a localized
+value``, ``Parameter `label` of `Tips`'s indexer expects a localized value``,
+``Property `ViewModel.Message` expects a localized value``, or the same for a field. An
+assignment through a `ref` or `out` parameter names the parameter and its method as an
+argument does, a local function's by its own name.
+
+**What a marked method returns.** A method marked `[return: Localized]` is where text
+becomes localized as often as where it is passed on: a renderer's `ToString()`, a join of
+labels, the `#key#` that stands for a missing one. Its mark is its word for that, so what
+it returns is not held to the rule its callers' arguments are. One thing can be no
+translation, and is reported: a constant string, be it a literal, a `const` or a
+concatenation of them, in a `return` statement or an expression body, the arm of a `?:` or
+of a switch on its own: ``The return of method `Title` expects a localized value``. `""` is
+no text and passes. A return inside a lambda or a local function answers to that function's
+mark, not to the method's around it. A marked property's getter is taken at its word.
 
 **What counts as localized.** An expression that reads a marked member — a name, a member
 access, or an indexer marked as Core's are — or calls a method marked
@@ -133,7 +155,20 @@ a cast null, `null!`, `""` and `string.Empty`, assigned to a marked property and
 parameter, as an arm of a `?:` and of a switch, and held by a traced local; and flags a
 literal under a cast or a `!`, and only the arm of a `?:` under one. `LocalVariableTrackingTests` passes a local holding a localized value, and one
 reassigned to another, and flags a local holding an unmarked value or reassigned to one.
-Each test compiles its own copy of the attribute.
+`LocalizedReachTests` warns at a literal and at an unmarked call
+handed to a marked constructor parameter, through a target-typed `new` too, naming the
+parameter and the type; at a literal handed to a marked indexer, through `?[…]` too; at an
+attribute's positional argument and its `Name = value`, passing `""` and `null`; at a
+marked field's and property's initializer and a marked parameter's default, a call that
+leaves the argument out reporting nothing; at an object initializer's and a `with`'s
+assignment; at each raw element of a `params` list, a `new[]`, a collection expression and
+a marked array field's initializer, passing a spread and an array of marked calls; and at
+a literal an extension method's marked receiver is called on. Of a marked method's
+returns it flags a literal, a `const`, a folded concatenation, the literal arm of a `?:`
+and a marked local function's literal, and passes an unmarked call, a join, an
+interpolation, a marked call, `""`, an unmarked method's literal, a marked property's
+getter and a lambda inside a marked method. Each test compiles its own copy of the
+attribute.
 
 ## PTL002: `[WordsKey]`
 
@@ -542,15 +577,6 @@ The prefix check scans every key for each built key, and the marker lookup walks
 override and interface chain afresh at every site: about 8 s for 1,000 checks of absent
 prefixes against 100,000 keys. Keys sorted once per compilation make a prefix check a
 binary search, and each symbol's answer cached makes the marker lookup once per symbol.
-
-## PTL001 where it does not look yet
-
-*Planned, not built.*
-
-PTL001 checks the arguments of an invocation and assignments, and nothing else; its
-documentation says so. These would bring it level with PTL002's reach: a constructor's, an indexer's and an attribute's arguments bound to a
-marked parameter, and what a method marked `[return: Localized]` returns, each `return`
-statement and expression body checked as an assignment to that return value is.
 
 ## RenderText's base key as a prefix
 

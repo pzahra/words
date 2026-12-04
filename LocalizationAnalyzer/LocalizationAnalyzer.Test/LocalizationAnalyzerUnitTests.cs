@@ -70,7 +70,7 @@ public static class Program
     [return: Localized]
     static string GetLocalizedMessage()
     {
-        return ""hello"";
+        return string.Join("" "", ""hello"", ""there"");
     }
 }
 " + AttributeSource;

@@ -2,6 +2,7 @@
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -15,13 +16,15 @@ namespace LocalizationAnalyzer
     /// <c>[PatTech.Localization.Localized]</c> must receive localized values.
     /// </summary>
     /// <remarks>
-    /// The analyzer inspects invocation arguments and assignments whose target
-    /// (parameter, property, or field) carries the <c>[Localized]</c> attribute,
-    /// and warns when the supplied expression is not itself localized — that is,
-    /// when it does not read from another <c>[Localized]</c> member or call a
-    /// method marked <c>[return: Localized]</c>. Expressions are examined through
-    /// parentheses, <c>await</c>, conditional (<c>?:</c>) expressions, and
-    /// <c>switch</c> expressions, so only the offending branches are flagged.
+    /// The analyzer inspects what a target carrying the <c>[Localized]</c> attribute
+    /// is handed: the arguments of a call, a creation, an indexer and an attribute,
+    /// assignments, the initializers of fields, properties and parameters, and what
+    /// a method marked <c>[return: Localized]</c> returns. It warns when the
+    /// expression is not itself localized — that is, when it does not read from
+    /// another <c>[Localized]</c> member or call a method marked
+    /// <c>[return: Localized]</c>. Expressions are examined through parentheses,
+    /// <c>await</c>, conditional (<c>?:</c>) expressions, <c>switch</c> expressions and
+    /// the elements of an array, so only the offending branches are flagged.
     /// </remarks>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public class LocalizationAnalyzer : DiagnosticAnalyzer
@@ -83,21 +86,65 @@ namespace LocalizationAnalyzer
                     description: Description);
 
         /// <summary>
-        /// The three PTL001 descriptors this analyzer can report: method
-        /// parameter, property assignment, and field assignment.
+        /// Fires when a non-localized expression is passed as an argument for a
+        /// <c>[Localized]</c> parameter of a constructor, an attribute's among them.
+        /// </summary>
+        public static readonly DiagnosticDescriptor ConstructorParameterDiagnostic
+            = new DiagnosticDescriptor(
+                    DiagnosticId,
+                    Title,
+                    "Parameter `{0}` of `{1}`'s constructor expects a localized value",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: Description);
+        /// <summary>
+        /// Fires when a non-localized expression is passed as an argument for a
+        /// <c>[Localized]</c> parameter of an indexer.
+        /// </summary>
+        public static readonly DiagnosticDescriptor IndexerParameterDiagnostic
+            = new DiagnosticDescriptor(
+                    DiagnosticId,
+                    Title,
+                    "Parameter `{0}` of `{1}`'s indexer expects a localized value",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: Description);
+        /// <summary>
+        /// Fires when a method marked <c>[return: Localized]</c> returns a
+        /// non-localized expression.
+        /// </summary>
+        public static readonly DiagnosticDescriptor ReturnDiagnostic
+            = new DiagnosticDescriptor(
+                    DiagnosticId,
+                    Title,
+                    "The return of method `{0}` expects a localized value",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: Description);
+
+        /// <summary>
+        /// The PTL001 descriptors this analyzer can report: a method's, a
+        /// constructor's and an indexer's parameter, a property's and a field's
+        /// assignment, and a method's return.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
             = ImmutableArray.Create(
                     MethodParameterDiagnostic,
                     PropertyAssignmentDiagnostic,
-                    FieldAssignmentDiagnostic);
+                    FieldAssignmentDiagnostic,
+                    ConstructorParameterDiagnostic,
+                    IndexerParameterDiagnostic,
+                    ReturnDiagnostic);
 
         /// <summary>
-        /// Registers the syntax-node callbacks that drive the analysis:
-        /// invocation expressions (for method arguments) and simple/add
-        /// assignments (for properties, fields, and <c>ref</c>/<c>out</c>
-        /// parameters). Generated code is skipped and concurrent execution
-        /// is enabled.
+        /// Registers the callbacks that drive the analysis, on the compiler's
+        /// operations, where each argument is bound to its parameter already: the
+        /// arguments of invocations, creations (an attribute's among them) and
+        /// indexers, simple and <c>+=</c> assignments, initializers, and returns.
+        /// Generated code is skipped and concurrent execution is enabled.
         /// </summary>
         /// <param name="context">The analysis context to register callbacks on.</param>
         public override void Initialize(AnalysisContext context)
@@ -105,179 +152,266 @@ namespace LocalizationAnalyzer
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
 
-            context.RegisterSyntaxNodeAction(
-                    AnalyzeInvocationExpression,
-                    SyntaxKind.InvocationExpression);
-
-            context.RegisterSyntaxNodeAction(
-                    AnalyzeAssignmentExpression,
-                    SyntaxKind.SimpleAssignmentExpression,
-                    SyntaxKind.AddAssignmentExpression);
-
-            // NOTE: since we'll need to scan all declarations, might as well do everything in here
-            //context.RegisterSyntaxNodeAction(
-            //		AnalyzeDeclaration,
-            //		SyntaxKind.MethodDeclaration,
-            //		SyntaxKind.PropertyDeclaration);
+            context.RegisterOperationAction(
+                    c => AnalyzeArguments(c, ((IInvocationOperation)c.Operation).Arguments),
+                    OperationKind.Invocation);
+            context.RegisterOperationAction(
+                    c => AnalyzeArguments(c, ((IObjectCreationOperation)c.Operation).Arguments),
+                    OperationKind.ObjectCreation);
+            context.RegisterOperationAction(
+                    c => AnalyzeArguments(c, ((IPropertyReferenceOperation)c.Operation).Arguments),
+                    OperationKind.PropertyReference);
+            context.RegisterOperationAction(
+                    AnalyzeAssignment,
+                    OperationKind.SimpleAssignment,
+                    OperationKind.CompoundAssignment);
+            context.RegisterOperationAction(
+                    AnalyzeInitializer,
+                    OperationKind.FieldInitializer,
+                    OperationKind.PropertyInitializer,
+                    OperationKind.ParameterInitializer);
+            context.RegisterOperationAction(AnalyzeReturn, OperationKind.Return);
         }
 
-        /// <summary>Report diagnostics for all problem parameters.</summary>
-        private static void AnalyzeInvocationExpression(
-                SyntaxNodeAnalysisContext context)
+        /// <summary>
+        /// A call's, a creation's or an indexer's arguments, each bound to its parameter by
+        /// the compiler. An <c>out</c> parameter receives rather than gives, and an argument
+        /// left out reads a default its declaration answers for (<see cref="AnalyzeInitializer"/>).
+        /// </summary>
+        private static void AnalyzeArguments(OperationAnalysisContext context, ImmutableArray<IArgumentOperation> arguments)
         {
-            var cancellationToken = context.CancellationToken;
-            var invocation = (InvocationExpressionSyntax)context.Node;
-
-            var symbolInfo = context.SemanticModel.GetSymbolInfo(invocation, cancellationToken);
-            if (!(symbolInfo.Symbol is IMethodSymbol methodSymbol))
+            foreach (var argument in arguments)
             {
-                return;
-            }
-
-            // gather metadata on parameters
-            var parameters = methodSymbol.Parameters;
-            var arguments = invocation.ArgumentList.Arguments;
-            int variadicIndex;
-            if (parameters.Length >= 1 && parameters[parameters.Length - 1].IsParams)
-            {
-                variadicIndex = parameters.Length - 1;
-            }
-            else
-            {
-                variadicIndex = int.MaxValue;
-            }
-
-            // process all arguments
-            for (int argumentIdx = 0; argumentIdx < arguments.Count; argumentIdx++)
-            {
-                var argument = arguments[argumentIdx];
-                IParameterSymbol parameterSymbol;
-
-                // map to a method parameter
-                if (argument.NameColon is NameColonSyntax nameColon)
+                var parameter = argument.Parameter;
+                if (parameter is null
+                        || parameter.RefKind is RefKind.Out
+                        || argument.ArgumentKind == ArgumentKind.DefaultValue
+                        || !SymbolIsLocalized(parameter))
                 {
-                    parameterSymbol = null;
-                    for (int parameterIdx = 0; parameterIdx < parameters.Length; parameterIdx++)
-                    {
-                        IParameterSymbol param = parameters[parameterIdx];
-                        if (param.Name == nameColon.Name.Identifier.ValueText)
-                        {
-                            parameterSymbol = param;
-                            break;
-                        }
-                    }
-                    if (parameterSymbol is null)
-                    {
-                        continue;
-                    }
-                }
-                else if (argumentIdx > variadicIndex)
-                {
-                    parameterSymbol = parameters[variadicIndex];
-                }
-                else if (argumentIdx < parameters.Length)
-                {
-                    parameterSymbol = parameters[argumentIdx];
-                }
-                else
-                {
-                    // argument does not map to a parameter
                     continue;
                 }
-
-                if (parameterSymbol.RefKind is RefKind.Out
-                        || !SymbolIsLocalized(parameterSymbol))
-                {
-                    // out parameters and untagged parameters do not need to be processed
-                    continue;
-                }
-
-                // determine which diagnostics are warranted
-                var problemNodes = FindLocalizationErrors(
-                        context.SemanticModel,
-                        argument.Expression,
-                        cancellationToken);
-                foreach (var node in problemNodes)
-                {
-                    context.ReportDiagnostic(
-                            Diagnostic.Create(
-                                    MethodParameterDiagnostic,
-                                    node.GetLocation(),
-                                    GetArgumentName(parameterSymbol),
-                                    GetMethodName(methodSymbol)));
-                }
+                Report(context, argument.Value, node => DiagnosticFor(parameter, node));
             }
         }
-        /// <summary>Report diagnostics in the expression.</summary>
-        private static void AnalyzeAssignmentExpression(
-                SyntaxNodeAnalysisContext context)
-        {
-            var cancellationToken = context.CancellationToken;
-            var assignment = (AssignmentExpressionSyntax)context.Node;
 
-            // determine if this the target needs to be localized
-            var symbolInfo = context.SemanticModel.GetSymbolInfo(assignment.Left, cancellationToken);
-            switch (symbolInfo.Symbol)
+        /// <summary>
+        /// A simple or <c>+=</c> assignment to a marked property or field, in a statement, an
+        /// object initializer, a <c>with</c> or an attribute's <c>Name = value</c>, and, inside
+        /// a method, to its own marked <c>ref</c> or <c>out</c> parameter.
+        /// </summary>
+        private static void AnalyzeAssignment(OperationAnalysisContext context)
+        {
+            IOperation target;
+            IOperation value;
+            switch (context.Operation)
             {
-                case IFieldSymbol _:
-                case IPropertySymbol _:
-                    if (!SymbolIsLocalized(symbolInfo.Symbol))
-                    {
-                        return;
-                    }
+                case ISimpleAssignmentOperation simple:
+                    target = simple.Target;
+                    value = simple.Value;
                     break;
-                case IParameterSymbol parameter:
-                    if (!(parameter.RefKind == RefKind.Out || parameter.RefKind == RefKind.Ref)
-                            || !SymbolIsLocalized(parameter))
-                    {
-                        return;
-                    }
+                case ICompoundAssignmentOperation compound when compound.OperatorKind == BinaryOperatorKind.Add:
+                    target = compound.Target;
+                    value = compound.Value;
                     break;
                 default:
                     return;
             }
 
-            // determine which diagnostics are warranted
-            var problemNodes = FindLocalizationErrors(
-                    context.SemanticModel,
-                    assignment.Right,
-                    cancellationToken);
-            foreach (var node in problemNodes)
+            ISymbol symbol;
+            switch (target)
             {
-                DiagnosticDescriptor descriptor;
-                object[] args;
-                switch (symbolInfo.Symbol)
+                case IFieldReferenceOperation field:
+                    symbol = field.Field;
+                    break;
+                case IPropertyReferenceOperation property:
+                    symbol = property.Property;
+                    break;
+                case IParameterReferenceOperation parameter
+                        when parameter.Parameter.RefKind == RefKind.Out || parameter.Parameter.RefKind == RefKind.Ref:
+                    symbol = parameter.Parameter;
+                    break;
+                default:
+                    return;
+            }
+
+            if (SymbolIsLocalized(symbol))
+            {
+                Report(context, value, node => DiagnosticFor(symbol, node));
+            }
+        }
+
+        /// <summary>
+        /// What a marked field, property or parameter is declared with:
+        /// <c>[Localized] string Title = "raw";</c>, and a parameter's default.
+        /// </summary>
+        private static void AnalyzeInitializer(OperationAnalysisContext context)
+        {
+            switch (context.Operation)
+            {
+                case IFieldInitializerOperation fields:
+                    foreach (var field in fields.InitializedFields)
+                    {
+                        if (SymbolIsLocalized(field))
+                        {
+                            Report(context, fields.Value, node => DiagnosticFor(field, node));
+                        }
+                    }
+                    break;
+                case IPropertyInitializerOperation properties:
+                    foreach (var property in properties.InitializedProperties)
+                    {
+                        if (SymbolIsLocalized(property))
+                        {
+                            Report(context, properties.Value, node => DiagnosticFor(property, node));
+                        }
+                    }
+                    break;
+                case IParameterInitializerOperation parameter:
+                    if (SymbolIsLocalized(parameter.Parameter))
+                    {
+                        Report(context, parameter.Value, node => DiagnosticFor(parameter.Parameter, node));
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// What a method marked <c>[return: Localized]</c> returns, in a <c>return</c> statement
+        /// or an expression body. Such a method is where text becomes localized as often as
+        /// where it is passed on (a renderer's <c>ToString()</c>, a join of labels), and its
+        /// mark is its word for that, so only what can be no translation is reported: a
+        /// constant string. The method is the lambda or local function the return sits in,
+        /// where it sits in one. A marked property's getter is taken at its word.
+        /// </summary>
+        private static void AnalyzeReturn(OperationAnalysisContext context)
+        {
+            var returned = ((IReturnOperation)context.Operation).ReturnedValue;
+            if (returned is null)
+            {
+                return;
+            }
+
+            var method = context.ContainingSymbol as IMethodSymbol;
+            for (var parent = context.Operation.Parent; parent != null; parent = parent.Parent)
+            {
+                if (parent is IAnonymousFunctionOperation lambda)
                 {
-                    case IFieldSymbol field:
-                        descriptor = FieldAssignmentDiagnostic;
-                        args = new object[] {
-                            field.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                        };
-                        break;
-                    case IPropertySymbol property:
-                        descriptor = PropertyAssignmentDiagnostic;
-                        args = new object[] {
-                            property.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                        };
-                        break;
-                    case IParameterSymbol parameter:
-                        // named as an argument's target is: the parameter and its method
-                        descriptor = MethodParameterDiagnostic;
-                        args = new object[] {
-                            GetArgumentName(parameter),
-                            parameter.ContainingSymbol is IMethodSymbol method
-                                ? GetMethodName(method)
-                                : OrQuestionMark(parameter.ContainingSymbol?.Name),
-                        };
-                        break;
-                    default:
-                        throw new InvalidOperationException("should never happen?!");
+                    method = lambda.Symbol;
+                    break;
                 }
-                context.ReportDiagnostic(
-                        Diagnostic.Create(
-                                descriptor,
-                                node.GetLocation(),
-                                args));
+                if (parent is ILocalFunctionOperation local)
+                {
+                    method = local.Symbol;
+                    break;
+                }
+            }
+
+            if (method is null || !MethodReturnsLocalized(method))
+            {
+                return;
+            }
+            foreach (var node in Unlocalized(returned, context.CancellationToken))
+            {
+                var constant = returned.SemanticModel.GetConstantValue(node, context.CancellationToken);
+                if (constant.HasValue && constant.Value is string)
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(ReturnDiagnostic, node.GetLocation(), GetMethodName(method)));
+                }
+            }
+        }
+
+        /// <summary>Reports each expression in <paramref name="value"/> that is not localized.</summary>
+        private static void Report(OperationAnalysisContext context, IOperation value, Func<SyntaxNode, Diagnostic> diagnostic)
+        {
+            foreach (var node in Unlocalized(value, context.CancellationToken))
+            {
+                context.ReportDiagnostic(diagnostic(node));
+            }
+        }
+
+        /// <summary>
+        /// Each expression in <paramref name="value"/> that is not localized. What the compiler
+        /// gathered into a <c>params</c> array or collection is taken element by element, as
+        /// written; anything else by its own expression, which
+        /// <see cref="FindLocalizationErrors(SemanticModel, ExpressionSyntax, CancellationToken)"/> looks into.
+        /// </summary>
+        private static List<SyntaxNode> Unlocalized(IOperation value, CancellationToken cancellationToken)
+        {
+            var found = new List<SyntaxNode>();
+            while (value is IConversionOperation conversion && conversion.IsImplicit)
+            {
+                value = conversion.Operand;
+            }
+
+            var gathered = ImmutableArray<IOperation>.Empty;
+            if (value.IsImplicit && value is IArrayCreationOperation array && array.Initializer != null)
+            {
+                gathered = array.Initializer.ElementValues;
+            }
+            else if (value.IsImplicit && value is ICollectionExpressionOperation collection)
+            {
+                gathered = collection.Elements;
+            }
+            else
+            {
+                gathered = ImmutableArray.Create(value);
+            }
+
+            foreach (var written in gathered)
+            {
+                if (written.Syntax is ExpressionSyntax expression && written.SemanticModel != null)
+                {
+                    found.AddRange(FindLocalizationErrors(written.SemanticModel, expression, cancellationToken));
+                }
+            }
+            return found;
+        }
+
+        /// <summary>The diagnostic for a non-localized expression at <paramref name="node"/>, named for the target it was handed to.</summary>
+        private static Diagnostic DiagnosticFor(ISymbol target, SyntaxNode node)
+        {
+            switch (target)
+            {
+                case IFieldSymbol field:
+                    return Diagnostic.Create(
+                            FieldAssignmentDiagnostic,
+                            node.GetLocation(),
+                            field.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
+                case IPropertySymbol property:
+                    return Diagnostic.Create(
+                            PropertyAssignmentDiagnostic,
+                            node.GetLocation(),
+                            property.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
+                case IParameterSymbol parameter:
+                    switch (parameter.ContainingSymbol)
+                    {
+                        case IMethodSymbol constructor when constructor.MethodKind == MethodKind.Constructor:
+                            return Diagnostic.Create(
+                                    ConstructorParameterDiagnostic,
+                                    node.GetLocation(),
+                                    GetArgumentName(parameter),
+                                    OrQuestionMark(constructor.ContainingType?.Name));
+                        case IPropertySymbol indexer:
+                            return Diagnostic.Create(
+                                    IndexerParameterDiagnostic,
+                                    node.GetLocation(),
+                                    GetArgumentName(parameter),
+                                    OrQuestionMark(indexer.ContainingType?.Name));
+                        case IMethodSymbol method:
+                            return Diagnostic.Create(
+                                    MethodParameterDiagnostic,
+                                    node.GetLocation(),
+                                    GetArgumentName(parameter),
+                                    GetMethodName(method));
+                        default:
+                            return Diagnostic.Create(
+                                    MethodParameterDiagnostic,
+                                    node.GetLocation(),
+                                    GetArgumentName(parameter),
+                                    OrQuestionMark(parameter.ContainingSymbol?.Name));
+                    }
+                default:
+                    throw new InvalidOperationException("should never happen?!");
             }
         }
 
@@ -349,6 +483,41 @@ namespace LocalizationAnalyzer
                         }
                         break;
                     }
+                // an array's or a collection's elements are each a text: the raw one lights up, not the lot
+                case ArrayCreationExpressionSyntax array when array.Initializer != null:
+                    foreach (var node in FindLocalizationErrors(semanticModel, array.Initializer, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    break;
+                case ImplicitArrayCreationExpressionSyntax array:
+                    foreach (var node in FindLocalizationErrors(semanticModel, array.Initializer, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    break;
+                case InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.ArrayInitializerExpression):
+                    foreach (var element in initializer.Expressions)
+                    {
+                        foreach (var node in FindLocalizationErrors(semanticModel, element, cancellationToken, visited))
+                        {
+                            yield return node;
+                        }
+                    }
+                    break;
+                case CollectionExpressionSyntax collection:
+                    foreach (var element in collection.Elements)
+                    {
+                        // a spread brings in a collection made elsewhere
+                        if (element is ExpressionElementSyntax written)
+                        {
+                            foreach (var node in FindLocalizationErrors(semanticModel, written.Expression, cancellationToken, visited))
+                            {
+                                yield return node;
+                            }
+                        }
+                    }
+                    break;
                 default:
                     if (IsLocalizationError(semanticModel, expression, cancellationToken, visited))
                     {

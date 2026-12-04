@@ -10,12 +10,11 @@ supervised.
 ## What it does
 
 Mark a parameter, property or field with `[Localized]` and the analyzer checks
-that what a method call passes it, or an assignment stores in it, is localized
-too: a Words lookup, another `[Localized]` member, or a call to a method marked
-`[return: Localized]`, its promise that what it returns is localized (a promise
-taken at its word: the returns aren't checked, and nor yet are a constructor's,
-an indexer's or an attribute's arguments). Hand it a raw string literal and the
-build tells you:
+that whatever it is handed is localized too: a Words lookup, another
+`[Localized]` member, or a call to a method marked `[return: Localized]`. It
+looks wherever the handing happens: the arguments of a call, a constructor, an
+indexer or an attribute, assignments, initializers and defaults. Hand it a raw
+string literal and the build tells you:
 
 ```
 warning PTL001: Parameter `message` in method `WriteLocal` expects a localized value
@@ -34,6 +33,10 @@ It sees through parentheses, `await`, casts, `!`, conditionals, and switch
 expressions, and flags only the arms that misbehave — so the one bad branch
 lights up, not the whole statement. `null`, `default`, `""` and `string.Empty` go
 through untouched: no text at all isn't text you forgot to translate.
+
+An array is its elements, each one checked. And `[return: Localized]` is a promise
+taken at its word, with one exception: a method that makes it and then returns a
+constant string gets the warning too, since a literal was never anybody's translation.
 
 The other side of the lookup is the key. Mark a parameter, property or field
 with `[WordsKey]` and every constant string handed to it must be a key some
