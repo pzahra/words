@@ -13,8 +13,10 @@
   <ItemGroup>
     <!-- every word both samples show; each sample adds its own framework-words.ini -->
     <EmbeddedResource Include="sample-words.ini" />
-    <!-- and to the analyzer, which checks the keys code names against *words.ini files -->
-    <AdditionalFiles Include="sample-words.ini" />
+    <!-- and to the analyzer, which checks the keys code names against *words.ini files, and the
+         keys the files name against each other: a sample's framework-words.ini declares the
+         constants these words read ({$framework}, {$embedded}), and both declare the same -->
+    <AdditionalFiles Include="sample-words.ini;..\Sample-Wpf\Assets\framework-words.ini" />
   </ItemGroup>
 
   <ItemGroup>
