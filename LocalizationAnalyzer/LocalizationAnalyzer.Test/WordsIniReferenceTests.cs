@@ -1,5 +1,11 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
+using Microsoft.CodeAnalysis.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VerifyCS = LocalizationAnalyzer.Test.CSharpAnalyzerVerifier<
@@ -206,6 +212,107 @@ class C
                 ("app-words.ini", "[app]\nvalue=x\n"),
                 ("settings.ini", "[app]\nvalue={>nope}\n"),
             });
+        }
+
+        //words.ini itself and whatever ends in -words.ini, case aside: a name that only ends in
+        //the letters is some other file
+        [TestMethod]
+        public async Task AWordsFile_IsWordsIniOrEndsInDashWordsIni()
+        {
+            await Verify(new[]
+            {
+                ("words.ini", "[app]\nvalue={|#0:{>nope.plain}|}\n"),
+                ("Assets/App-WORDS.Ini", "[other]\nvalue={|#1:{>nope.dashed}|}\n"),
+                ("passwords.ini", "[vault]\nvalue={>nope.passwords} {$HOME}\n"),
+                ("keywords.ini", "[vault]\nvalue={>nope.keywords}\n"),
+                ("app.words.ini", "[vault]\nvalue={>nope.dotted}\n"),
+            },
+                Unknown(0, "nope.plain"),
+                Unknown(1, "nope.dashed"));
+        }
+
+        [TestMethod]
+        [DataRow("words.ini", true)]
+        [DataRow("WORDS.INI", true)]
+        [DataRow("framework-words.ini", true)]
+        [DataRow(@"Assets\x-Words.Ini", true)]
+        [DataRow("Assets/words.ini", true)]
+        [DataRow("passwords.ini", false)]
+        [DataRow("app.words.ini", false)]
+        [DataRow("-words.ini", false)]
+        [DataRow("words.ini.bak", false)]
+        [DataRow("words.init", false)]
+        [DataRow("my-words.ini/settings.ini", false)]
+        [DataRow(null, false)]
+        public void AWordsFilesName_IsToldByItsNameAlone(string path, bool isWordsFile)
+            => Assert.AreEqual(isWordsFile, WordsIniReader.IsWordsFile(path));
+
+        //the runtime keeps a field its file ends in the middle of, so its words are checked
+        [TestMethod]
+        [DataRow("_")]
+        [DataRow("\\")]
+        [DataRow("\\\n")]
+        public async Task AValueTheFileEndsInTheMiddleOf_IsChecked(string ending)
+        {
+            await Verify("[app]\nvalue=x\n[last]\nvalue=see {|#0:{>nope}|}" + ending,
+                Unknown(0, "nope"));
+        }
+
+        //a field written again replaces the first, which no runtime renders
+        [TestMethod]
+        public async Task AValueALaterLineReplaces_IsNoValue()
+        {
+            await Verify(@"
+[app]
+value=old {>nope.replaced}
+value-it=vecchio {>nope.replaced}
+value#other=olds {>nope.replaced}
+value=new {|#0:{>nope.kept}|}
+value-IT=nuovo
+value#Other=news
+[app]
+value-it=nuovissimo {|#1:{>nope.again}|}
+",
+                Unknown(0, "nope.kept"),
+                Unknown(1, "nope.again"));
+        }
+
+        private sealed class HandedOver : AdditionalText
+        {
+            private readonly SourceText text;
+
+            public HandedOver(string path, string text)
+            {
+                Path = path;
+                this.text = SourceText.From(text);
+            }
+
+            public override string Path { get; }
+
+            public override SourceText GetText(CancellationToken cancellationToken = default) => text;
+        }
+
+        //a host may hand over two texts under one path: each is read by its own words, and
+        //neither's places are sought in the other
+        [TestMethod]
+        public async Task TwoFilesOfOnePath_AreEachCheckedByTheirOwnText()
+        {
+            var files = ImmutableArray.Create<AdditionalText>(
+                new HandedOver("a-words.ini", "[app]\nvalue=x\n[pad]\nvalue=" + new string('p', 200) + "\n[late]\nvalue={>nope.first}\n"),
+                new HandedOver("a-words.ini", "[other]\nvalue={>nope.second}\n"));
+            var compilation = CSharpCompilation.Create(
+                "Probe",
+                new[] { CSharpSyntaxTree.ParseText("class C { }") },
+                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            var diagnostics = await compilation
+                .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new WordsKeyAnalyzer()), new AnalyzerOptions(files))
+                .GetAnalyzerDiagnosticsAsync();
+
+            CollectionAssert.AreEquivalent(
+                new[] { "PTL003 5,6 'nope.first' is not a known words key", "PTL003 1,6 'nope.second' is not a known words key" },
+                diagnostics.Select(d => $"{d.Id} {d.Location.GetLineSpan().StartLinePosition} {d.GetMessage()}").ToList());
         }
     }
 }

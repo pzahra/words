@@ -95,8 +95,15 @@ value=sharp_
 still sharp
 [lang.c]
 value=C
+[again]
+value=first {>nope}
+value-it=prima
+value#few=firsts
+value=second
+value-IT=seconda
+value#FEW=seconds
 [last]
-value=no line break at the end";
+value=the file ends in the middle of this_";
 
         [TestMethod]
         [DataRow("\n")]
@@ -122,6 +129,10 @@ value=no line break at the end";
                 entries.Select(entry => entry.Key).Where(entry => entry.Contains('#')).Distinct().ToList(),
                 forms.ToList());
             Assert.IsTrue(values.Length > 8);
+            //each kept value is a declared key's, and what is no key name declares none
+            CollectionAssert.IsSubsetOf(values.Select(value => value.Key).Distinct().ToList(), keys.ToList());
+            CollectionAssert.IsSubsetOf(new[] { "app", "app.title", "$version", "lang.c", "again", "last" }, keys.ToList());
+            Assert.IsFalse(keys.Contains("") || keys.Contains("bad name") || keys.Contains("bad name.child") || keys.Contains("lang.c#"));
         }
 
         [TestMethod]

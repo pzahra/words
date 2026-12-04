@@ -15,16 +15,17 @@ change takes when it is built.
 
 ## Where the words come from
 
-**The analyzer's files.** PTL002 and PTL003 check keys against the `*words.ini` files a
-project hands its compilation as AdditionalFiles: any whose path ends in `words.ini`, case aside, so
-`words.ini`, `framework-words.ini` and `sample-words.ini` all count.
+**The analyzer's files.** PTL002 and PTL003 check keys against the words files a project
+hands its compilation as AdditionalFiles: any named `words.ini`, or whose name ends in
+`-words.ini`, case aside (`(^|.+-)words\.ini`, on the name alone). So `words.ini`,
+`framework-words.ini` and `sample-words.ini` all count, and `passwords.ini` does not.
+`*words.ini` stands for these names from here on.
 
 ```xml
 <AdditionalFiles Include="Assets\framework-words.ini;..\Sample-Shared\sample-words.ini" />
 ```
 
-The convention is to name every words file `*words.ini`; a file named otherwise is never
-read. Wordsmith, LocalizedSample and the samples hand theirs over this way. The keys of
+The convention is to name every words file so; a file named otherwise is never read. Wordsmith, LocalizedSample and the samples hand theirs over this way. The keys of
 every file go into one set, read once per compilation. With no such file, or none that
 declares a key, the rules register nothing and stay silent, so a project that keeps its
 words elsewhere never sees a false positive.
@@ -57,7 +58,8 @@ the values a runtime renders, each with its place in its file (*PTL003*).
 A header is enough: a block counts as a key whether or not it holds a value.
 
 **The plugin's index.** `WordsIndexService` walks the folder of every project in the
-solution, everything under it included (build output too), for files named `*words.ini`,
+solution, everything under it included (build output too), for files named `*words.ini`
+by the analyzer's rule (`WordsIniParser.IsWordsFile`),
 parses each with `WordsIniParser` (*The plugin's reader*) and builds one `WordsIndex`: an
 entry per key, compared exactly, case and all. Unlike the analyzer the plugin keeps
 values, for the tooltip: a key's `value=` per language (`Values`, the default under `""`)
@@ -83,7 +85,8 @@ value, a comment or a language's, ends in `\` or `_`, or runs over two lines, wh
 and `__` continue nothing; and with no
 `*words.ini` the rule is silent. `RuntimeParityTests` holds the analyzer's ports against
 Core: a key's name is one to both or to neither; a file's kept values and forms are the
-runtime's, joined and unescaped alike, under each line break; and a value's braces name
+runtime's, joined and unescaped alike, under each line break, a field written twice and
+one the file ends in the middle of among them; and a value's braces name
 the same keys at the same places, over a corpus and over 50,000 values strung from the
 grammar's tokens by a fixed seed. `WordsIndexTests` merges a key from two files per
 language and form, the later file winning and the first file kept.
@@ -105,10 +108,21 @@ is passed by, since it receives rather than gives. Simple and `+=` assignments t
 property or field, in a statement, an object initializer, a `with` or an attribute's
 `Name = value`, and, inside a method, to its own marked `ref` or `out` parameter. What a
 marked field, property or parameter is declared with: an initializer, and a parameter's
-default, checked where it is written and not at the calls that leave the argument out. An
-array or a collection handed to a marked target, written as `new[] { … }`, `{ … }` or
-`[ … ]`, is its elements, each checked on its own; a spread is passed by. Generated code is
-skipped.
+default, checked where it is written and not at the calls that leave the argument out. A
+local function's and a lambda's own attributes, and their parameters' defaults, are no
+operation the compiler hands a rule; they are read off the syntax and checked the same.
+Handing a marked `ref` or `out` parameter on as an argument is not looked at. Generated
+code is skipped.
+
+**Arrays and collections.** An array or a collection handed to a marked target, written as
+`new[] { … }`, `{ … }` or `[ … ]`, is its elements, each checked on its own wherever the
+array stands: at the top of the value, in an arm of a `?:` or a switch, or held by a
+traced local. A spread is passed by. One with no elements holds no text and passes:
+`new string[0]`, `[]`, `Array.Empty<string>()`. So does a collection made with no
+arguments, `new List<string>()`, and one made so with braces is the elements in them; a
+collection made from arguments is judged whole. An element of a marked array is one of
+its texts: reading it reads the array, and an assignment to it is checked as one to the
+array's field or property.
 
 **The messages** name the target: ``Parameter `message` in method `WriteLocal` expects a
 localized value``, ``Parameter `title` of `Banner`'s constructor expects a localized
@@ -132,12 +146,16 @@ access, or an indexer marked as Core's are — or calls a method marked
 `[return: Localized]`, an extension method by its definition; looked at through
 parentheses, `await`, `?.`, a cast and `!`, the arm under a cast or a `!` reported on its
 own as under parentheses. `null`, `default`, `""` and `string.Empty` are no text, not text
-left unlocalized, so a marked member may be handed any of them and nothing is reported. A `?:` is localized when both its arms are, and a switch
+left unlocalized, so a marked member may be handed any of them and nothing is reported;
+the framework's other empties, a static `Empty` under `System`, are the same. A `?:` is localized when both its arms are, and a switch
 expression when every arm is; at the top of the expression each offending arm is
 reported on its own, so the one bad branch lights up and not the statement. A local
 carries no attribute, so it is traced: its initializer and every simple assignment to it
-in the block that declares it must all be localized, and a local with none of them in
-sight is not. Anything else is not localized: a literal, an interpolation, a
+must all be localized, and so must the parameter of each `out` argument that fills it. A
+marked `out` hands out localized text as a marked return does, so
+`if (TryGet(out var text)) Show(text);` passes. They are looked for in the block that
+declares the local, or, where no block does, in the expression body, the lambda or the
+top-level statements it lives in. A local with none of them in sight is not localized. Anything else is not localized: a literal, an interpolation, a
 concatenation, an unmarked member, a name that does not resolve.
 
 **Why.** Localized text and a raw string are both `string`, so the type system cannot keep
@@ -162,7 +180,18 @@ attribute's positional argument and its `Name = value`, passing `""` and `null`;
 marked field's and property's initializer and a marked parameter's default, a call that
 leaves the argument out reporting nothing; at an object initializer's and a `with`'s
 assignment; at each raw element of a `params` list, a `new[]`, a collection expression and
-a marked array field's initializer, passing a spread and an array of marked calls; and at
+a marked array field's initializer, passing a spread and an array of marked calls; at
+the raw element of an array in an arm of a `?:` and of one a local holds, passing an
+array a local holds, `new string[0]`, `new string[3]`, `Array.Empty<string>()`, `[]`, a
+`new List<string>()` and a target-typed one, and flagging a list's raw element in its
+braces and a list made from arguments whole; at an assignment to a marked array's
+element, a read of one passing; at a local function's and a lambda's attributes, their
+parameters' attributes and their marked defaults, a lambda named `lambda`; at what a
+method assigns to its marked `out` parameter, a literal and an unmarked call, passing a
+marked call, `null` and the parameter handed on; at a local a marked `out` fills, passing
+it, declared in the argument or before, and in an expression body, and flagging one an
+unmarked `out` fills, one reassigned a literal after, and one filled by both; at a local
+of the top-level statements reassigned a literal; and at
 a literal an extension method's marked receiver is called on. Of a marked method's
 returns it flags a literal, a `const`, a folded concatenation, the literal arm of a `?:`
 and a marked local function's literal, and passes an unmarked call, a join, an
@@ -193,6 +222,8 @@ an indexer (`words["key"]` and `words?["key"]`) and of an attribute's constructo
 attribute's `Name = "key"` and a simple assignment to a marked property or field, in a
 statement, an object initializer or a `with`; and what a marked field, property or
 parameter is declared with, `[WordsKey] string Key = "key";` and a parameter's default.
+A local function's and a lambda's own attributes, and their parameters' defaults, are no
+operation the compiler hands a rule; they are read off the syntax and checked the same.
 The count indexer, `this[key, count]`, checks its key and not its count.
 
 **Arrays and defaults.** Where the value is an array or a collection expression, each
@@ -235,6 +266,7 @@ fixed start some key shares is never reported, and a value with none
 **What isn't a key.** A marked `object` parameter takes a key or something else:
 `WordsExtension(object)` a key or a binding, `ConvertValue` whatever a converter was
 handed. Only a string is checked there. A binding, a variable, `null` or `42` is silent,
+and so is an array, which is that object and no array of keys,
 while a literal, or a built string's fixed start, is checked as it is anywhere.
 
 **Where the compiler cannot look.** `{l:Words key}` in XAML is compiled by the framework's
@@ -261,8 +293,12 @@ default, an indexer's too, reported once where it is written and not on the call
 leave it out; a default another assembly writes, reported on the call and on the
 creation; the elements of a `params` call, of an explicit array, of a collection
 expression and of a marked array's initializer, a spread and a built array passed over
-and a built element checked by its fixed start; and a field's, a constant's and a
-property's initializer, an object initializer and a `with`.
+and a built element checked by its fixed start; a field's, a constant's and a
+property's initializer, an object initializer and a `with`; a local function's and a
+lambda's attributes, their type parameters' and parameters' attributes, and their marked
+defaults; an array handed to a marked `object`, and to a `params object[]`, passed over
+while the string beside it is checked; and a parenthesized key reported parentheses and
+all, a built one too.
 
 ## The keys Words marks
 
@@ -534,7 +570,11 @@ default's and each language's, read as the runtime holds them, continuation line
 and the file's escapes collapsed. Nothing else is looked into: a label at the top of the
 file; a constant's value, which is text; `comment`, `context`, `param` and `stale`; a
 field whose language is no code; a form that is no CLDR category, or `#one`; and every
-field under a block that is no key, or under `[]`.
+field under a block that is no key, or under `[]`. A field the file ends in the middle
+of, its last line a continuation, is a value all the same. A field a later line of the
+same file writes again, for the same key, language and form, is replaced as the runtime
+replaces it and is not checked. One that another file writes again is checked in both,
+since the order files load in is the app's.
 
 **The pieces.** `WordsIniTemplate` reads a value's braces as the runtime's
 `WordsTemplate` reads them (the runtime's *One pass for every brace*). An escaped brace,
@@ -566,8 +606,12 @@ writes and `#one` among them; a name that is none is reported as none; nothing a
 does not render is checked, an escaped brace and a malformed one included; a continued
 value is read as the runtime joins it, a reference on a continuation line, after a
 collapsed escape and split across a `_` continuation each reported where written; a key
-another file declares is known; with PTL003 turned off PTL002 still reports; and a file
-named otherwise is not read.
+another file declares is known; with PTL003 turned off PTL002 still reports; a file
+named otherwise is not read, `passwords.ini`, `keywords.ini` and `app.words.ini` among
+them, while `words.ini` and `App-WORDS.Ini` in a folder are; a value the file ends in
+the middle of is checked, after `_`, after `\` and after `\` with a line break; and a
+value a later line replaces is not, in the default, a language and a form, case aside,
+and under the key's header written again.
 
 ## Origins: where text becomes localized
 
@@ -599,8 +643,16 @@ auto-property has nothing to check.
 **An origin is not checked.** Nothing a member marked `Origin = true` returns is looked at,
 a constant included: the rule stops where the text is made. A call to it, or a read of it,
 counts as localized exactly as a plainly marked member's does. On a property the value
-speaks for the getter alone, and what is assigned to the property is checked as before. On
-a parameter or a field it says nothing and is ignored.
+speaks for the getter alone, and what is assigned to the property is checked as before.
+
+**An `out` parameter.** A marked `out` parameter hands text out as a return does, and may
+be where it is made. `[Localized(Origin = true)] out string text` says so: nothing the
+method assigns to it is checked. A plain one is held as a return is: each assignment to
+it, which is checked today, and each `out` or `ref` argument it is handed on as, whose
+parameter must be marked, which is not. So a method that fills its marked `out` from a
+dictionary's `TryGetValue` is an origin and says so. At a call either kind fills a local
+with localized text. On any other parameter, and on a field, `Origin` says nothing and is
+ignored.
 
 **A property's own text.** Inside a marked property's accessors, `value` and `field` are
 the property's text and count as localized, so `get => field;` passes, and `title = value`

@@ -5,7 +5,7 @@ unknown-key warning for the Words markup extension (xmlns `https://github.com/pz
 `pattech.words`) — `{l:Words some.dotted.key}`, `{l:Words Key=some.dotted.key}` or
 `{l:Words 'some.dotted.key'}` — and the same autocomplete + tooltip in C# string literals passed to a
 `[WordsKey]` parameter or property (`Words.Known["some.dotted.key"]`), resolved against the solution's
-`*words.ini` files. Built against the **Rider 2025.3** SDK and installable on anything newer
+words files: each named `words.ini`, or whose name ends in `-words.ini`. Built against the **Rider 2025.3** SDK and installable on anything newer
 (`since-build=253`, no upper bound). What it does, exactly, is in the analyzer's spec,
 [../LocalizationAnalyzer/SPEC.md](../LocalizationAnalyzer/SPEC.md) (*The Rider plugin* onwards).
 

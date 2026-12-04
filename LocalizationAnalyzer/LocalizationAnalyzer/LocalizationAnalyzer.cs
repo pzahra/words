@@ -153,16 +153,16 @@ namespace LocalizationAnalyzer
             context.EnableConcurrentExecution();
 
             context.RegisterOperationAction(
-                    c => AnalyzeArguments(c, ((IInvocationOperation)c.Operation).Arguments),
+                    c => AnalyzeArguments(new Reporter(c), ((IInvocationOperation)c.Operation).Arguments),
                     OperationKind.Invocation);
             context.RegisterOperationAction(
-                    c => AnalyzeArguments(c, ((IObjectCreationOperation)c.Operation).Arguments),
+                    c => AnalyzeArguments(new Reporter(c), ((IObjectCreationOperation)c.Operation).Arguments),
                     OperationKind.ObjectCreation);
             context.RegisterOperationAction(
-                    c => AnalyzeArguments(c, ((IPropertyReferenceOperation)c.Operation).Arguments),
+                    c => AnalyzeArguments(new Reporter(c), ((IPropertyReferenceOperation)c.Operation).Arguments),
                     OperationKind.PropertyReference);
             context.RegisterOperationAction(
-                    AnalyzeAssignment,
+                    c => AnalyzeAssignment(new Reporter(c), c.Operation),
                     OperationKind.SimpleAssignment,
                     OperationKind.CompoundAssignment);
             context.RegisterOperationAction(
@@ -171,6 +171,9 @@ namespace LocalizationAnalyzer
                     OperationKind.PropertyInitializer,
                     OperationKind.ParameterInitializer);
             context.RegisterOperationAction(AnalyzeReturn, OperationKind.Return);
+            // a local function's and a lambda's own attributes and defaults, which no operation
+            // action is handed
+            context.RegisterSyntaxNodeAction(AnalyzeSignature, LocalSignature.Kinds);
         }
 
         /// <summary>
@@ -178,7 +181,7 @@ namespace LocalizationAnalyzer
         /// the compiler. An <c>out</c> parameter receives rather than gives, and an argument
         /// left out reads a default its declaration answers for (<see cref="AnalyzeInitializer"/>).
         /// </summary>
-        private static void AnalyzeArguments(OperationAnalysisContext context, ImmutableArray<IArgumentOperation> arguments)
+        private static void AnalyzeArguments(Reporter reporter, ImmutableArray<IArgumentOperation> arguments)
         {
             foreach (var argument in arguments)
             {
@@ -190,20 +193,21 @@ namespace LocalizationAnalyzer
                 {
                     continue;
                 }
-                Report(context, argument.Value, node => DiagnosticFor(parameter, node));
+                Report(reporter, argument.Value, node => DiagnosticFor(parameter, node));
             }
         }
 
         /// <summary>
         /// A simple or <c>+=</c> assignment to a marked property or field, in a statement, an
         /// object initializer, a <c>with</c> or an attribute's <c>Name = value</c>, and, inside
-        /// a method, to its own marked <c>ref</c> or <c>out</c> parameter.
+        /// a method, to its own marked <c>ref</c> or <c>out</c> parameter. An element of a marked
+        /// array is one of its texts, so an assignment to it is one to the array's member.
         /// </summary>
-        private static void AnalyzeAssignment(OperationAnalysisContext context)
+        private static void AnalyzeAssignment(Reporter reporter, IOperation operation)
         {
             IOperation target;
             IOperation value;
-            switch (context.Operation)
+            switch (operation)
             {
                 case ISimpleAssignmentOperation simple:
                     target = simple.Target;
@@ -215,6 +219,11 @@ namespace LocalizationAnalyzer
                     break;
                 default:
                     return;
+            }
+
+            if (target is IArrayElementReferenceOperation element)
+            {
+                target = element.ArrayReference;
             }
 
             ISymbol symbol;
@@ -236,7 +245,51 @@ namespace LocalizationAnalyzer
 
             if (SymbolIsLocalized(symbol))
             {
-                Report(context, value, node => DiagnosticFor(symbol, node));
+                Report(reporter, value, node => DiagnosticFor(symbol, node));
+            }
+        }
+
+        /// <summary>
+        /// A local function's or a lambda's own attributes, its parameters' attributes and its
+        /// marked parameters' defaults, each checked as a member's are.
+        /// </summary>
+        private static void AnalyzeSignature(SyntaxNodeAnalysisContext context)
+        {
+            var reporter = new Reporter(context);
+            foreach (var attribute in LocalSignature.Attributes(context.Node))
+            {
+                var applied = context.SemanticModel.GetOperation(attribute, context.CancellationToken);
+                if (applied is null)
+                {
+                    continue;
+                }
+                foreach (var operation in applied.DescendantsAndSelf())
+                {
+                    switch (operation)
+                    {
+                        case IObjectCreationOperation creation:
+                            AnalyzeArguments(reporter, creation.Arguments);
+                            break;
+                        case ISimpleAssignmentOperation assignment:
+                            AnalyzeAssignment(reporter, assignment);
+                            break;
+                    }
+                }
+            }
+
+            foreach (var parameter in LocalSignature.Parameters(context.Node))
+            {
+                if (parameter.Default is null
+                        || !(context.SemanticModel.GetDeclaredSymbol(parameter, context.CancellationToken) is IParameterSymbol symbol)
+                        || !SymbolIsLocalized(symbol))
+                {
+                    continue;
+                }
+                var value = context.SemanticModel.GetOperation(parameter.Default.Value, context.CancellationToken);
+                if (value != null)
+                {
+                    Report(reporter, value, node => DiagnosticFor(symbol, node));
+                }
             }
         }
 
@@ -253,7 +306,7 @@ namespace LocalizationAnalyzer
                     {
                         if (SymbolIsLocalized(field))
                         {
-                            Report(context, fields.Value, node => DiagnosticFor(field, node));
+                            Report(new Reporter(context), fields.Value, node => DiagnosticFor(field, node));
                         }
                     }
                     break;
@@ -262,14 +315,14 @@ namespace LocalizationAnalyzer
                     {
                         if (SymbolIsLocalized(property))
                         {
-                            Report(context, properties.Value, node => DiagnosticFor(property, node));
+                            Report(new Reporter(context), properties.Value, node => DiagnosticFor(property, node));
                         }
                     }
                     break;
                 case IParameterInitializerOperation parameter:
                     if (SymbolIsLocalized(parameter.Parameter))
                     {
-                        Report(context, parameter.Value, node => DiagnosticFor(parameter.Parameter, node));
+                        Report(new Reporter(context), parameter.Value, node => DiagnosticFor(parameter.Parameter, node));
                     }
                     break;
             }
@@ -321,11 +374,11 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>Reports each expression in <paramref name="value"/> that is not localized.</summary>
-        private static void Report(OperationAnalysisContext context, IOperation value, Func<SyntaxNode, Diagnostic> diagnostic)
+        private static void Report(Reporter reporter, IOperation value, Func<SyntaxNode, Diagnostic> diagnostic)
         {
-            foreach (var node in Unlocalized(value, context.CancellationToken))
+            foreach (var node in Unlocalized(value, reporter.CancellationToken))
             {
-                context.ReportDiagnostic(diagnostic(node));
+                reporter.Report(diagnostic(node));
             }
         }
 
@@ -462,13 +515,13 @@ namespace LocalizationAnalyzer
                     }
                     break;
                 case ConditionalExpressionSyntax conditional:
-                    if (IsLocalizationError(semanticModel, conditional.WhenTrue, cancellationToken, visited))
+                    foreach (var node in FindLocalizationErrors(semanticModel, conditional.WhenTrue, cancellationToken, visited))
                     {
-                        yield return conditional.WhenTrue;
+                        yield return node;
                     }
-                    if (IsLocalizationError(semanticModel, conditional.WhenFalse, cancellationToken, visited))
+                    foreach (var node in FindLocalizationErrors(semanticModel, conditional.WhenFalse, cancellationToken, visited))
                     {
-                        yield return conditional.WhenFalse;
+                        yield return node;
                     }
                     break;
                 case SwitchExpressionSyntax @switch:
@@ -484,6 +537,26 @@ namespace LocalizationAnalyzer
                         break;
                     }
                 // an array's or a collection's elements are each a text: the raw one lights up, not the lot
+                case BaseObjectCreationExpressionSyntax creation when IsGatheredCollection(semanticModel, creation, cancellationToken):
+                    if (creation.Initializer != null)
+                    {
+                        foreach (var element in creation.Initializer.Expressions)
+                        {
+                            // { key, value } is a pair, no text of its own to judge
+                            if (element is InitializerExpressionSyntax)
+                            {
+                                continue;
+                            }
+                            foreach (var node in FindLocalizationErrors(semanticModel, element, cancellationToken, visited))
+                            {
+                                yield return node;
+                            }
+                        }
+                    }
+                    break;
+                case ArrayCreationExpressionSyntax array when array.Initializer is null:
+                    // new string[n] holds no text yet
+                    break;
                 case ArrayCreationExpressionSyntax array when array.Initializer != null:
                     foreach (var node in FindLocalizationErrors(semanticModel, array.Initializer, cancellationToken, visited))
                     {
@@ -525,6 +598,58 @@ namespace LocalizationAnalyzer
                     }
                     break;
             }
+        }
+
+        /// <summary>
+        /// Whether <paramref name="creation"/> makes a collection from nothing but the elements
+        /// written in its braces, if any: no argument, and no member assigned. Such a collection
+        /// holds its elements' text and none of its own.
+        /// </summary>
+        private static bool IsGatheredCollection(
+                SemanticModel semanticModel,
+                BaseObjectCreationExpressionSyntax creation,
+                CancellationToken cancellationToken)
+        {
+            if (creation.ArgumentList != null && creation.ArgumentList.Arguments.Count > 0
+                    || creation.Initializer != null && !creation.Initializer.IsKind(SyntaxKind.CollectionInitializerExpression))
+            {
+                return false;
+            }
+            var made = semanticModel.GetTypeInfo(creation, cancellationToken).Type;
+            if (made is null)
+            {
+                return false;
+            }
+            foreach (var implemented in made.AllInterfaces)
+            {
+                if (implemented.SpecialType == SpecialType.System_Collections_IEnumerable)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="symbol"/> is one of the framework's empty values:
+        /// <c>string.Empty</c>, <c>Array.Empty&lt;T&gt;()</c>, <c>ImmutableArray&lt;T&gt;.Empty</c>.
+        /// </summary>
+        private static bool IsFrameworkEmpty(ISymbol symbol)
+        {
+            if (symbol is null || !symbol.IsStatic || symbol.Name != "Empty")
+            {
+                return false;
+            }
+            if (symbol is IMethodSymbol method && method.Parameters.Length > 0)
+            {
+                return false;
+            }
+            var space = symbol.ContainingNamespace;
+            while (space != null && !space.IsGlobalNamespace && !space.ContainingNamespace.IsGlobalNamespace)
+            {
+                space = space.ContainingNamespace;
+            }
+            return space != null && space.Name == "System";
         }
 
         /// <summary>Determine whether <paramref name="symbol"/> is marked <c>[Localized]</c>.</summary>
@@ -581,11 +706,10 @@ namespace LocalizationAnalyzer
 
                         return !SymbolIsLocalized(symbol);
                     }
-                // string.Empty is no text, as "" is
+                // string.Empty is no text, as "" is, and nor is another of the framework's empties
                 case MemberAccessExpressionSyntax empty
                         when empty.Name.Identifier.ValueText == "Empty"
-                        && semanticModel.GetSymbolInfo(empty, cancellationToken).Symbol is IFieldSymbol field
-                        && field.ContainingType.SpecialType == SpecialType.System_String:
+                        && IsFrameworkEmpty(semanticModel.GetSymbolInfo(empty, cancellationToken).Symbol):
                     return false;
                 case MemberAccessExpressionSyntax memberAccess:
                     return IsLocalizationError(semanticModel, memberAccess.Name, cancellationToken, visited);
@@ -593,11 +717,25 @@ namespace LocalizationAnalyzer
                     {
                         if (!(semanticModel.GetSymbolInfo(elementAccess, cancellationToken).Symbol is ISymbol symbol))
                         {
-                            return true;
+                            // an array has no indexer to mark: its element is as localized as it is
+                            return !(semanticModel.GetTypeInfo(elementAccess.Expression, cancellationToken).Type is IArrayTypeSymbol)
+                                || IsLocalizationError(semanticModel, elementAccess.Expression, cancellationToken, visited);
                         }
 
                         return !SymbolIsLocalized(symbol);
                     }
+                // an array or a collection is localized when each of its elements is, and none is
+                // when it has none
+                case ArrayCreationExpressionSyntax _:
+                case ImplicitArrayCreationExpressionSyntax _:
+                case CollectionExpressionSyntax _:
+                case InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.ArrayInitializerExpression):
+                case BaseObjectCreationExpressionSyntax creation when IsGatheredCollection(semanticModel, creation, cancellationToken):
+                    foreach (var _ in FindLocalizationErrors(semanticModel, expression, cancellationToken, visited))
+                    {
+                        return true;
+                    }
+                    return false;
                 case ParenthesizedExpressionSyntax parenthesized:
                     return IsLocalizationError(semanticModel, parenthesized.Expression, cancellationToken, visited);
                 case AwaitExpressionSyntax await:
@@ -621,6 +759,11 @@ namespace LocalizationAnalyzer
                         if (!(semanticModel.GetSymbolInfo(invocation.Expression, cancellationToken).Symbol is IMethodSymbol symbol))
                         {
                             return true;
+                        }
+                        // Array.Empty<string>() is no text
+                        if (invocation.ArgumentList.Arguments.Count == 0 && IsFrameworkEmpty(symbol))
+                        {
+                            return false;
                         }
 
                         return !MethodReturnsLocalized(symbol.ReducedFrom ?? symbol);
@@ -665,10 +808,11 @@ namespace LocalizationAnalyzer
                 return false;
             }
 
-            var sources = GetLocalValueExpressions(local, semanticModel, cancellationToken);
-            if (sources.Count == 0)
+            var sources = GetLocalValueExpressions(local, semanticModel, cancellationToken, out var filled, out var filledRaw);
+            if (filledRaw || sources.Count == 0 && !filled)
             {
-                // No visible initializer or assignment to inspect — can't prove it's localized.
+                // Filled by an unmarked out parameter, or no visible initializer, assignment or out
+                // argument to inspect — can't prove it's localized.
                 return true;
             }
 
@@ -682,47 +826,98 @@ namespace LocalizationAnalyzer
             return false;
         }
 
-        /// <summary>The declarator initializer and every simple-assignment right-hand side for the local.</summary>
+        /// <summary>
+        /// The declarator initializer and every simple-assignment right-hand side for the local,
+        /// and whether an <c>out</c> argument fills it: <paramref name="filled"/> by a marked
+        /// parameter, which hands it localized text as a marked return does,
+        /// <paramref name="filledRaw"/> by one that is not.
+        /// </summary>
         private static List<ExpressionSyntax> GetLocalValueExpressions(
                 ILocalSymbol local,
                 SemanticModel semanticModel,
-                CancellationToken cancellationToken)
+                CancellationToken cancellationToken,
+                out bool filled,
+                out bool filledRaw)
         {
             var results = new List<ExpressionSyntax>();
-            BlockSyntax scope = null;
+            filled = filledRaw = false;
+            SyntaxNode scope = null;
 
             foreach (var reference in local.DeclaringSyntaxReferences)
             {
-                if (reference.GetSyntax(cancellationToken) is VariableDeclaratorSyntax declarator)
+                var declared = reference.GetSyntax(cancellationToken);
+                if (declared is VariableDeclaratorSyntax declarator && declarator.Initializer != null)
                 {
-                    if (declarator.Initializer != null)
-                    {
-                        results.Add(declarator.Initializer.Value);
-                    }
-                    if (scope is null)
-                    {
-                        scope = declarator.FirstAncestorOrSelf<BlockSyntax>();
-                    }
+                    results.Add(declarator.Initializer.Value);
+                }
+                if (scope is null)
+                {
+                    scope = ScopeOf(declared);
                 }
             }
 
             if (scope != null)
             {
-                foreach (var assignment in scope.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+                foreach (var node in scope.DescendantNodes())
                 {
-                    if (!assignment.IsKind(SyntaxKind.SimpleAssignmentExpression))
+                    switch (node)
                     {
-                        continue;
-                    }
-                    var target = semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol;
-                    if (target != null && SymbolEqualityComparer.Default.Equals(target, local))
-                    {
-                        results.Add(assignment.Right);
+                        case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression):
+                            {
+                                var target = semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol;
+                                if (target != null && SymbolEqualityComparer.Default.Equals(target, local))
+                                {
+                                    results.Add(assignment.Right);
+                                }
+                                break;
+                            }
+                        case ArgumentSyntax argument when argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword):
+                            {
+                                var target = argument.Expression is DeclarationExpressionSyntax declaration
+                                    ? declaration.Designation is SingleVariableDesignationSyntax single
+                                        ? semanticModel.GetDeclaredSymbol(single, cancellationToken)
+                                        : null
+                                    : semanticModel.GetSymbolInfo(argument.Expression, cancellationToken).Symbol;
+                                if (target is null || !SymbolEqualityComparer.Default.Equals(target, local))
+                                {
+                                    break;
+                                }
+                                if (semanticModel.GetOperation(argument, cancellationToken) is IArgumentOperation bound
+                                        && bound.Parameter != null
+                                        && SymbolIsLocalized(bound.Parameter))
+                                {
+                                    filled = true;
+                                }
+                                else
+                                {
+                                    filledRaw = true;
+                                }
+                                break;
+                            }
                     }
                 }
             }
 
             return results;
+        }
+
+        /// <summary>
+        /// Where a local's assignments are looked for: the block that declares it, or, where no
+        /// block does, the expression body, the lambda or the top-level statements it lives in.
+        /// </summary>
+        private static SyntaxNode ScopeOf(SyntaxNode declared)
+        {
+            for (var node = declared; node != null; node = node.Parent)
+            {
+                if (node is BlockSyntax
+                        || node is ArrowExpressionClauseSyntax
+                        || node is AnonymousFunctionExpressionSyntax
+                        || node is CompilationUnitSyntax)
+                {
+                    return node;
+                }
+            }
+            return null;
         }
 
         private static string GetArgumentName(IParameterSymbol parameterSymbol)
@@ -731,7 +926,8 @@ namespace LocalizationAnalyzer
         }
         private static string GetMethodName(IMethodSymbol methodSymbol)
         {
-            return OrQuestionMark(methodSymbol.Name);
+            // a lambda has no name to give
+            return methodSymbol.MethodKind == MethodKind.AnonymousFunction ? "lambda" : OrQuestionMark(methodSymbol.Name);
         }
         private static string OrQuestionMark(string text)
         {

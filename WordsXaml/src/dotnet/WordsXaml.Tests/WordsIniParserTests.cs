@@ -371,5 +371,21 @@ value=yes
         {
             Assert.Equal(expected, WordsIniParser.IsKeyName(key));
         }
+
+        // words.ini itself and whatever ends in -words.ini, as the analyzer names them
+        [Theory]
+        [InlineData("words.ini", true)]
+        [InlineData("WORDS.INI", true)]
+        [InlineData("framework-words.ini", true)]
+        [InlineData(@"Assets\x-Words.Ini", true)]
+        [InlineData("Assets/words.ini", true)]
+        [InlineData("passwords.ini", false)]
+        [InlineData("app.words.ini", false)]
+        [InlineData("-words.ini", false)]
+        [InlineData("words.ini.bak", false)]
+        [InlineData("my-words.ini/settings.ini", false)]
+        [InlineData(null, false)]
+        public void AWordsFile_IsWordsIniOrEndsInDashWordsIni(string path, bool isWordsFile)
+            => Assert.Equal(isWordsFile, WordsIniParser.IsWordsFile(path));
     }
 }

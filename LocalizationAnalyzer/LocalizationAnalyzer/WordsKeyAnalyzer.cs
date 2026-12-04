@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -151,20 +152,25 @@ namespace LocalizationAnalyzer
                 // parameter already, a default and a params array among them, an attribute is a
                 // creation with assignments, and an initializer is an operation of its own
                 start.RegisterOperationAction(
-                        c => AnalyzeArguments(c, ((IInvocationOperation)c.Operation).Arguments, keys, ((IInvocationOperation)c.Operation).Instance?.Type),
+                        c => AnalyzeArguments(new Reporter(c), ((IInvocationOperation)c.Operation).Arguments, keys, ((IInvocationOperation)c.Operation).Instance?.Type),
                         OperationKind.Invocation);
                 start.RegisterOperationAction(
-                        c => AnalyzeArguments(c, ((IObjectCreationOperation)c.Operation).Arguments, keys, null),
+                        c => AnalyzeArguments(new Reporter(c), ((IObjectCreationOperation)c.Operation).Arguments, keys, null),
                         OperationKind.ObjectCreation);
                 start.RegisterOperationAction(
-                        c => AnalyzeArguments(c, ((IPropertyReferenceOperation)c.Operation).Arguments, keys, ((IPropertyReferenceOperation)c.Operation).Instance?.Type),
+                        c => AnalyzeArguments(new Reporter(c), ((IPropertyReferenceOperation)c.Operation).Arguments, keys, ((IPropertyReferenceOperation)c.Operation).Instance?.Type),
                         OperationKind.PropertyReference);
-                start.RegisterOperationAction(c => AnalyzeAssignment(c, keys), OperationKind.SimpleAssignment);
+                start.RegisterOperationAction(
+                        c => AnalyzeAssignment(new Reporter(c), (ISimpleAssignmentOperation)c.Operation, keys),
+                        OperationKind.SimpleAssignment);
                 start.RegisterOperationAction(
                         c => AnalyzeInitializer(c, keys),
                         OperationKind.FieldInitializer,
                         OperationKind.PropertyInitializer,
                         OperationKind.ParameterInitializer);
+                // a local function's and a lambda's own attributes and defaults, which no
+                // operation action is handed
+                start.RegisterSyntaxNodeAction(c => AnalyzeSignature(c, keys), LocalSignature.Kinds);
                 start.RegisterAdditionalFileAction(c => AnalyzeIni(c, words));
             });
         }
@@ -176,13 +182,19 @@ namespace LocalizationAnalyzer
         /// </summary>
         private static void AnalyzeIni(AdditionalFileAnalysisContext context, WordsIniSet words)
         {
+            // the file's own entry, or the first of its path when the host hands over another
+            // object for the same file
             WordsIniFile file = null;
             foreach (var candidate in words.Files)
             {
-                if (ReferenceEquals(candidate.File, context.AdditionalFile) || candidate.File.Path == context.AdditionalFile.Path)
+                if (ReferenceEquals(candidate.File, context.AdditionalFile))
                 {
                     file = candidate;
                     break;
+                }
+                if (file is null && candidate.File.Path == context.AdditionalFile.Path)
+                {
+                    file = candidate;
                 }
             }
             var source = file is null ? null : context.AdditionalFile.GetText(context.CancellationToken);
@@ -193,6 +205,7 @@ namespace LocalizationAnalyzer
 
             foreach (var value in file.Values)
             {
+                context.CancellationToken.ThrowIfCancellationRequested();
                 foreach (var reference in WordsIniTemplate.References(value.Text))
                 {
                     var target = reference.Kind == WordsIniReferenceKind.Constant ? reference.Key : Relative(reference.Key, value.Key);
@@ -200,6 +213,11 @@ namespace LocalizationAnalyzer
                     if (problem != null)
                     {
                         var span = value.SpanOf(reference.Start, reference.Length);
+                        // words read from another text than this one name no place in it
+                        if (span.End > source.Length)
+                        {
+                            return;
+                        }
                         var location = Location.Create(context.AdditionalFile.Path, span, source.Lines.GetLinePositionSpan(span));
                         context.ReportDiagnostic(Diagnostic.Create(problem, location, target));
                     }
@@ -238,7 +256,7 @@ namespace LocalizationAnalyzer
         /// another assembly does.
         /// </summary>
         private static void AnalyzeArguments(
-                OperationAnalysisContext context,
+                Reporter reporter,
                 ImmutableArray<IArgumentOperation> arguments,
                 ImmutableHashSet<string> keys,
                 ITypeSymbol receiver)
@@ -251,11 +269,11 @@ namespace LocalizationAnalyzer
                     continue;
                 }
                 if (argument.ArgumentKind == ArgumentKind.DefaultValue
-                        && SymbolEqualityComparer.Default.Equals(parameter.ContainingAssembly, context.Compilation.Assembly))
+                        && SymbolEqualityComparer.Default.Equals(parameter.ContainingAssembly, reporter.Compilation.Assembly))
                 {
                     continue;
                 }
-                CheckValue(context, argument.Value, keys);
+                CheckValue(reporter, argument.Value, keys);
             }
         }
 
@@ -263,9 +281,8 @@ namespace LocalizationAnalyzer
         /// A simple assignment to a marked property or field: in a statement, in an object
         /// initializer or a <c>with</c>, and an attribute's <c>Name = "key"</c>.
         /// </summary>
-        private static void AnalyzeAssignment(OperationAnalysisContext context, ImmutableHashSet<string> keys)
+        private static void AnalyzeAssignment(Reporter reporter, ISimpleAssignmentOperation assignment, ImmutableHashSet<string> keys)
         {
-            var assignment = (ISimpleAssignmentOperation)context.Operation;
             ISymbol target;
             ITypeSymbol receiver;
             switch (assignment.Target)
@@ -284,7 +301,7 @@ namespace LocalizationAnalyzer
 
             if (HasWordsKeyAttribute(target, receiver))
             {
-                CheckValue(context, assignment.Value, keys);
+                CheckValue(reporter, assignment.Value, keys);
             }
         }
 
@@ -322,7 +339,51 @@ namespace LocalizationAnalyzer
 
             if (marked)
             {
-                CheckValue(context, value, keys);
+                CheckValue(new Reporter(context), value, keys);
+            }
+        }
+
+        /// <summary>
+        /// A local function's or a lambda's own attributes, its parameters' attributes and its
+        /// marked parameters' defaults, each checked as a member's are.
+        /// </summary>
+        private static void AnalyzeSignature(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
+        {
+            var reporter = new Reporter(context);
+            foreach (var attribute in LocalSignature.Attributes(context.Node))
+            {
+                var applied = context.SemanticModel.GetOperation(attribute, context.CancellationToken);
+                if (applied is null)
+                {
+                    continue;
+                }
+                foreach (var operation in applied.DescendantsAndSelf())
+                {
+                    switch (operation)
+                    {
+                        case IObjectCreationOperation creation:
+                            AnalyzeArguments(reporter, creation.Arguments, keys, null);
+                            break;
+                        case ISimpleAssignmentOperation assignment:
+                            AnalyzeAssignment(reporter, assignment, keys);
+                            break;
+                    }
+                }
+            }
+
+            foreach (var parameter in LocalSignature.Parameters(context.Node))
+            {
+                if (parameter.Default is null
+                        || !(context.SemanticModel.GetDeclaredSymbol(parameter, context.CancellationToken) is IParameterSymbol symbol)
+                        || !HasWordsKeyAttribute(symbol))
+                {
+                    continue;
+                }
+                var value = context.SemanticModel.GetOperation(parameter.Default.Value, context.CancellationToken);
+                if (value != null)
+                {
+                    CheckValue(reporter, value, keys);
+                }
             }
         }
 
@@ -333,19 +394,19 @@ namespace LocalizationAnalyzer
         /// (concatenation/interpolation) can't be resolved, so it is only flagged when a determinable
         /// leading literal prefix matches no declared key.
         /// </summary>
-        private static void CheckValue(OperationAnalysisContext context, IOperation value, ImmutableHashSet<string> keys)
+        private static void CheckValue(Reporter reporter, IOperation value, ImmutableHashSet<string> keys)
         {
             value = Unconverted(value);
             switch (value)
             {
                 case IArrayCreationOperation array when array.Initializer != null:
-                    CheckElements(context, array.Initializer.ElementValues, keys);
+                    CheckElements(reporter, array.Initializer.ElementValues, keys);
                     return;
                 case IArrayInitializerOperation initializer:
-                    CheckElements(context, initializer.ElementValues, keys);
+                    CheckElements(reporter, initializer.ElementValues, keys);
                     return;
                 case ICollectionExpressionOperation collection:
-                    CheckElements(context, collection.Elements, keys);
+                    CheckElements(reporter, collection.Elements, keys);
                     return;
                 case ISpreadOperation _:
                     // a spread brings in a collection made elsewhere
@@ -362,11 +423,11 @@ namespace LocalizationAnalyzer
                 }
                 if (!WordsIniKeys.IsKeyName(key))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(InvalidKeyDiagnostic, value.Syntax.GetLocation(), key));
+                    reporter.Report(Diagnostic.Create(InvalidKeyDiagnostic, PlaceOf(value), key));
                 }
                 else if (!keys.Contains(key))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(UnknownKeyDiagnostic, value.Syntax.GetLocation(), key));
+                    reporter.Report(Diagnostic.Create(UnknownKeyDiagnostic, PlaceOf(value), key));
                 }
                 return;
             }
@@ -377,29 +438,51 @@ namespace LocalizationAnalyzer
             var prefix = LeadingLiteralPrefix(value);
             if (prefix.Length > 0 && !WordsIniKeys.CouldStartKeyName(prefix))
             {
-                context.ReportDiagnostic(Diagnostic.Create(InvalidKeyDiagnostic, value.Syntax.GetLocation(), prefix));
+                reporter.Report(Diagnostic.Create(InvalidKeyDiagnostic, PlaceOf(value), prefix));
             }
             else if (prefix.Length > 0 && !AnyKeyStartsWith(keys, prefix))
             {
-                context.ReportDiagnostic(Diagnostic.Create(UnknownKeyPrefixDiagnostic, value.Syntax.GetLocation(), prefix));
+                reporter.Report(Diagnostic.Create(UnknownKeyPrefixDiagnostic, PlaceOf(value), prefix));
             }
         }
 
-        private static void CheckElements(OperationAnalysisContext context, ImmutableArray<IOperation> elements, ImmutableHashSet<string> keys)
+        private static void CheckElements(Reporter reporter, ImmutableArray<IOperation> elements, ImmutableHashSet<string> keys)
         {
             foreach (var element in elements)
             {
-                CheckValue(context, element, keys);
+                CheckValue(reporter, element, keys);
             }
         }
 
-        /// <summary>The value under the conversions the compiler put around it, as a string handed to an <c>object</c> has one.</summary>
+        /// <summary>
+        /// The whole expression a value is written as: the parentheses around it are no
+        /// operation of the compiler's, and the report covers them as it covers the rest.
+        /// </summary>
+        private static Location PlaceOf(IOperation value)
+        {
+            var written = value.Syntax;
+            while (written.Parent is ParenthesizedExpressionSyntax parenthesized)
+            {
+                written = parenthesized;
+            }
+            return written.GetLocation();
+        }
+
+        /// <summary>
+        /// The value under the conversions the compiler put around it, as a string handed to an
+        /// <c>object</c> has one. Anything else handed to an <c>object</c> is that object, no key
+        /// and no array of keys, and is left under its conversion.
+        /// </summary>
         private static IOperation Unconverted(IOperation value)
         {
             while (true)
             {
                 switch (value)
                 {
+                    case IConversionOperation boxed when boxed.IsImplicit
+                            && boxed.Type?.SpecialType == SpecialType.System_Object
+                            && boxed.Operand.Type?.SpecialType != SpecialType.System_String:
+                        return value;
                     case IConversionOperation conversion when conversion.IsImplicit:
                         value = conversion.Operand;
                         continue;

@@ -38,9 +38,7 @@ namespace WordsXaml.Index
 
         public WordsIndex Index => _index;
 
-        private static bool IsWordsIni(string path) =>
-            path.EndsWith("-words.ini", System.StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith("words.ini", System.StringComparison.OrdinalIgnoreCase);
+        private static bool IsWordsIni(string path) => WordsIniParser.IsWordsFile(path);
 
         private void Rebuild()
         {

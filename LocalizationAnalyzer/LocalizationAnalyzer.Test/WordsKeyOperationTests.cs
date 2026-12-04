@@ -197,5 +197,97 @@ public class C
                 Unknown(3, "nope.made"),
                 Unknown(4, "nope.copied"));
         }
+
+        //the compiler hands no operation action a local function's or a lambda's own attributes
+        //and defaults, so the rule reads them off the syntax
+        [TestMethod]
+        public async Task ALocalFunctionsAndALambdasAttributesAndDefaults_AreChecked()
+        {
+            await Verify(@"
+using System;
+using PatTech.Localization;
+
+[AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
+public class KeyedAttribute : Attribute
+{
+    public KeyedAttribute([WordsKey] string key) { }
+    [WordsKey] public string Other { get; set; }
+}
+
+public class C
+{
+    static void M()
+    {
+        [Keyed({|#0:""nope.function""|}, Other = {|#1:""nope.named""|})]
+        [Keyed(""material.metals"")]
+        void Local<[Keyed({|#2:""nope.type""|})] T>([Keyed({|#3:""nope.parameter""|})] int y) { }
+
+        var lambda = [Keyed({|#4:""nope.lambda""|})] ([Keyed({|#5:""nope.its.parameter""|})] int z) => z;
+
+        void Defaulted([WordsKey] string key = {|#6:""nope.default""|}, [WordsKey] string known = ""material.metals"", string unmarked = ""anything"") { }
+        Defaulted();
+        var defaulted = ([WordsKey] string key = {|#7:""nope.lambda.default""|}) => key;
+        defaulted();
+    }
+}
+",
+                Unknown(0, "nope.function"),
+                Unknown(1, "nope.named"),
+                Unknown(2, "nope.type"),
+                Unknown(3, "nope.parameter"),
+                Unknown(4, "nope.lambda"),
+                Unknown(5, "nope.its.parameter"),
+                Unknown(6, "nope.default"),
+                Unknown(7, "nope.lambda.default"));
+        }
+
+        //a marked object takes a string as a key and anything else as itself
+        [TestMethod]
+        public async Task AnArrayHandedToAMarkedObject_IsNoKeyAndNoArrayOfKeys()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public static class C
+{
+    static void One([WordsKey] object key) { }
+    static void Many([WordsKey] params object[] keys) { }
+
+    static void M()
+    {
+        One(new[] { ""Hello"", ""World"" });
+        One(new object[] { ""nope.boxed"", 5 });
+        One(42);
+        One(""material.metals"");
+        One({|#0:""nope.one""|});
+        Many(""material.metals"", {|#1:""nope.many""|}, 5, new[] { ""an array is an object here"" });
+    }
+}
+",
+                Unknown(0, "nope.one"),
+                Unknown(1, "nope.many"));
+        }
+
+        [TestMethod]
+        public async Task AParenthesizedKey_IsReportedParenthesesAndAll()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public static class C
+{
+    static void Use([WordsKey] string key) { }
+
+    static void M(string name)
+    {
+        Use({|#0:(""nope.parenthesized"")|});
+        Use({|#1:((""nope."" + name))|});
+        Use((""material.metals""));
+    }
+}
+",
+                Unknown(0, "nope.parenthesized"),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(1).WithArguments("nope."));
+        }
     }
 }

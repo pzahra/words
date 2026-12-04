@@ -40,7 +40,7 @@ constant string gets the warning too, since a literal was never anybody's transl
 
 The other side of the lookup is the key. Mark a parameter, property or field
 with `[WordsKey]` and every constant string handed to it must be a key some
-`*words.ini` declares — Words 1.5.0 marks its own, so `Words.Known["main.greetng"]`
+words file declares — Words 1.5.0 marks its own, so `Words.Known["main.greetng"]`
 and `Words.FormatKnown("main.greetng", name)` are caught too. Add your ini as
 an AdditionalFile and a typo gets you:
 
@@ -63,7 +63,9 @@ words.ini(12,18): warning PTL003: 'main.greetng' is not a known words key
 A library whose words lean on keys its host declares hands the host's file over
 too, or switches PTL003 off with `<NoWarn>` and keeps PTL002.
 
-Without a `*words.ini` among the AdditionalFiles, PTL002 and PTL003 stay quiet.
+A words file is one named `words.ini`, or whose name ends in `-words.ini`
+(`app-words.ini`, not `passwords.ini`). Without one among the AdditionalFiles, PTL002
+and PTL003 stay quiet.
 
 ## Getting it
 

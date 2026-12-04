@@ -42,6 +42,11 @@ namespace WordsXaml.Ini
             RegexOptions.ExplicitCapture);
         private static readonly Regex IsContinuedLine = new Regex(@"^([\\_].|[^\\_])*[\\_]$", RegexOptions.ExplicitCapture);
         private static readonly Regex Comment = new Regex(@"^\s*;", RegexOptions.ExplicitCapture);
+        // the analyzer's WordsIniReader.IsWordsFile, as written there: keep them in step
+        private static readonly Regex WordsFileName = new Regex(
+            @"(^|.+-)words\.ini\z",
+            RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly char[] Separators = { '/', '\\' };
         private static readonly Regex BlankLine = new Regex(@"^\s*$");
         private static readonly Regex Unescape = new Regex(@"([\\_'])\1");
 
@@ -49,6 +54,13 @@ namespace WordsXaml.Ini
         private static readonly Regex LanguageCode = new Regex(
             @"^(?<lang>[a-zA-Z]{2,3})(-(?<script>[a-zA-Z]{4}))?(-(?<region>[a-zA-Z]{2}|[0-9]{3}))?\z",
             RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Whether <paramref name="path"/> names a words file: <c>words.ini</c>, or a name that
+        /// ends in <c>-words.ini</c>, case aside. <c>passwords.ini</c> is no words file.
+        /// </summary>
+        public static bool IsWordsFile(string path)
+            => path != null && WordsFileName.IsMatch(path.Substring(path.LastIndexOfAny(Separators) + 1));
 
         /// <summary>
         /// Whether <paramref name="key"/> is a key's name, as <c>WordsParser.IsKeyName</c> decides:

@@ -204,6 +204,160 @@ public static class Shouting
                 At(LocalizationAnalyzer.MethodParameterDiagnostic, 0, "text", "Shout"));
         }
 
+        //an array is its elements wherever it stands, and one with none holds no text
+        [TestMethod]
+        public async Task AnArray_IsItsElements_UnderAConditional_InALocal_AndWhenEmpty()
+        {
+            await Verify(@"
+using System.Collections.Generic;
+using PatTech.Localization;
+
+public class C
+{
+    static void Say([Localized] params string[] lines) { }
+    static void Show([Localized] string text) { }
+
+    [Localized] static string[] held;
+    [Localized] static string[] none = new string[0];
+    [Localized] static string[] sized = new string[3];
+    [Localized] static string[] empty = System.Array.Empty<string>();
+    [Localized] static List<string> list = new List<string>();
+    [Localized] static List<string> typed = new();
+    [Localized] static List<string> filled = new List<string> { Source.Text(), {|#0:""Raw listed""|} };
+    [Localized] static List<string> copied = {|#1:new List<string>(new[] { ""Raw copied"" })|};
+
+    static void M(bool flag)
+    {
+        Say(flag ? new[] { Source.Text() } : new[] { Source.Text(), {|#2:""Raw arm""|} });
+        var lines = new[] { Source.Text() };
+        Say(lines);
+        string[] written = { Source.Text() };
+        Say(written);
+        var raw = new[] { Source.Text(), ""Raw held"" };
+        Say({|#3:raw|});
+        Say([]);
+
+        Show(held[0]);
+        held[0] = {|#4:""Raw element""|};
+        held[1] = Source.Text();
+    }
+}
+",
+                At(LocalizationAnalyzer.FieldAssignmentDiagnostic, 0, "C.filled"),
+                At(LocalizationAnalyzer.FieldAssignmentDiagnostic, 1, "C.copied"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 2, "lines", "Say"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 3, "lines", "Say"),
+                At(LocalizationAnalyzer.FieldAssignmentDiagnostic, 4, "C.held"));
+        }
+
+        //the compiler hands no operation action a local function's or a lambda's own attributes
+        //and defaults, so the rule reads them off the syntax
+        [TestMethod]
+        public async Task ALocalFunctionsAndALambdasAttributesAndDefaults_AreChecked()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+[System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = true)]
+public class CaptionAttribute : System.Attribute
+{
+    public CaptionAttribute([Localized] string text) { }
+    [Localized] public string Tip { get; set; }
+}
+
+public class C
+{
+    static void Show([Localized] string text) { }
+
+    static void M()
+    {
+        [Caption({|#0:""Raw on a local function""|}, Tip = {|#1:""Raw tip""|})]
+        [Caption("""")]
+        void Local([Caption({|#2:""Raw on its parameter""|})] int p, [Localized] string text = {|#3:""Raw local default""|}, [Localized] string none = null)
+        {
+            Show(text);
+        }
+        Local(1);
+
+        var lambda = [Caption({|#4:""Raw on a lambda""|})] ([Localized] string text = {|#5:""Raw lambda default""|}) => text;
+        lambda();
+    }
+}
+",
+                At(LocalizationAnalyzer.ConstructorParameterDiagnostic, 0, "text", "CaptionAttribute"),
+                At(LocalizationAnalyzer.PropertyAssignmentDiagnostic, 1, "CaptionAttribute.Tip"),
+                At(LocalizationAnalyzer.ConstructorParameterDiagnostic, 2, "text", "CaptionAttribute"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 3, "text", "Local"),
+                At(LocalizationAnalyzer.ConstructorParameterDiagnostic, 4, "text", "CaptionAttribute"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 5, "text", "lambda"));
+        }
+
+        //a marked out parameter hands text out as a marked return does: what the method assigns
+        //to it is checked, and the local it fills at a call holds localized text
+        [TestMethod]
+        public async Task AMarkedOutParameter_IsCheckedWhereItIsAssigned_AndFillsALocalAtACall()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public class C
+{
+    static void Show([Localized] string text) { }
+
+    static bool TryGet([Localized] out string text) { text = Source.Text(); return true; }
+    static bool TryRaw(out string text) { text = Source.Raw(); return true; }
+    static bool Assigns([Localized] out string text) { text = {|#0:""Raw out""|}; return true; }
+    static bool Builds([Localized] out string text) { text = {|#1:Source.Raw()|}; return true; }
+    static bool HandsOn([Localized] out string text) => TryGet(out text);
+    static bool None([Localized] out string text) { text = null; return false; }
+
+    static void M()
+    {
+        if (TryGet(out var got)) Show(got);
+        string declared;
+        if (TryGet(out declared)) Show(declared);
+
+        if (TryRaw(out var raw)) Show({|#2:raw|});
+        TryGet(out var changed);
+        changed = ""Raw after"";
+        Show({|#3:changed|});
+        TryGet(out var both);
+        TryRaw(out both);
+        Show({|#4:both|});
+    }
+
+    static void Arrow() => Show(TryGet(out var text) ? text : """");
+}
+",
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 0, "text", "Assigns"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 1, "text", "Builds"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 2, "text", "Show"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 3, "text", "Show"),
+                At(LocalizationAnalyzer.MethodParameterDiagnostic, 4, "text", "Show"));
+        }
+
+        //top-level statements have no block, and their locals are traced all the same
+        [TestMethod]
+        public async Task ALocalOfTheTopLevelStatements_IsTracedThroughThem()
+        {
+            var test = new VerifyCS.Test();
+            test.TestState.OutputKind = Microsoft.CodeAnalysis.OutputKind.ConsoleApplication;
+            test.TestState.Sources.Add(@"
+var text = Source.Text();
+Sink.Show(text);
+var changed = Source.Text();
+changed = ""Raw at the top level"";
+Sink.Show({|#0:changed|});
+
+public static class Sink
+{
+    public static void Show([PatTech.Localization.Localized] string text) { }
+}
+" + Shared);
+            test.ExpectedDiagnostics.Add(At(LocalizationAnalyzer.MethodParameterDiagnostic, 0, "text", "Show"));
+            await test.RunAsync(System.Threading.CancellationToken.None);
+        }
+
         //a marked method is where text becomes localized as often as where it is passed on,
         //so only a constant, which can be no translation, is reported
         [TestMethod]

@@ -92,7 +92,20 @@ namespace LocalizationAnalyzer
             @"^[a-zA-Z]{2,3}(-[a-zA-Z]{4})?(-([a-zA-Z]{2}|[0-9]{3}))?\z",
             RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant);
 
-        /// <summary>Reads every AdditionalFile whose path ends in <c>words.ini</c>, case aside.</summary>
+        // words.ini itself, or a name that ends in -words.ini: passwords.ini is no words file
+        private static readonly Regex WordsFileName = new Regex(
+            @"(^|.+-)words\.ini\z",
+            RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly char[] Separators = { '/', '\\' };
+
+        /// <summary>
+        /// Whether <paramref name="path"/> names a words file: <c>words.ini</c>, or a name that
+        /// ends in <c>-words.ini</c>, case aside.
+        /// </summary>
+        internal static bool IsWordsFile(string path)
+            => path != null && WordsFileName.IsMatch(path.Substring(path.LastIndexOfAny(Separators) + 1));
+
+        /// <summary>Reads every AdditionalFile that <see cref="IsWordsFile"/> names.</summary>
         public static WordsIniSet Load(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken)
         {
             ImmutableHashSet<string>.Builder keys = null;
@@ -101,7 +114,7 @@ namespace LocalizationAnalyzer
 
             foreach (var file in additionalFiles)
             {
-                if (file.Path == null || !file.Path.EndsWith("words.ini", StringComparison.OrdinalIgnoreCase))
+                if (!IsWordsFile(file.Path))
                 {
                     continue;
                 }
@@ -129,11 +142,15 @@ namespace LocalizationAnalyzer
         /// either, and before any full header it resolves against nothing. A key's <c>value</c> and
         /// its forms are kept as the runtime's provider keeps them: none under a block that is no
         /// key, under <c>[]</c> or for a language that is no code, and no form that is no CLDR
-        /// category, or <c>#one</c>.
+        /// category, or <c>#one</c>. A field written again replaces what the file wrote for it
+        /// before, as the provider's entry is replaced, so the earlier words are no value.
         /// </summary>
         internal static ImmutableArray<WordsIniValue> Read(string text, ImmutableHashSet<string>.Builder keys, ImmutableHashSet<string>.Builder forms)
         {
-            var values = ImmutableArray.CreateBuilder<WordsIniValue>();
+            var values = new List<WordsIniValue>();
+            // where each field's words stand in values: its key, language and form
+            var slots = new Dictionary<string, int>(StringComparer.Ordinal);
+            string slot = null;
             var baseKey = "";
             var currentKey = "";
             // whether the block is a key's, so its fields are kept
@@ -162,7 +179,7 @@ namespace LocalizationAnalyzer
                     continued = Append(words, offsets, line, start);
                     if (!continued && words != null)
                     {
-                        values.Add(new WordsIniValue(currentKey, words.ToString(), offsets.ToArray()));
+                        Keep(values, slots, slot, new WordsIniValue(currentKey, words.ToString(), offsets.ToArray()));
                         words = null;
                     }
                     continue;
@@ -214,16 +231,42 @@ namespace LocalizationAnalyzer
                 {
                     words = new StringBuilder();
                     offsets = new List<int>();
+                    slot = currentKey + "\n" + language.ToLowerInvariant() + form;
                 }
                 var written = pair.Groups["text"];
                 continued = Append(words, offsets, written.Value, start + written.Index);
                 if (!continued && words != null)
                 {
-                    values.Add(new WordsIniValue(currentKey, words.ToString(), offsets.ToArray()));
+                    Keep(values, slots, slot, new WordsIniValue(currentKey, words.ToString(), offsets.ToArray()));
                     words = null;
                 }
             }
-            return values.ToImmutable();
+            // a field the file ends in the middle of is a field all the same
+            if (words != null)
+            {
+                Keep(values, slots, slot, new WordsIniValue(currentKey, words.ToString(), offsets.ToArray()));
+            }
+
+            var kept = ImmutableArray.CreateBuilder<WordsIniValue>(slots.Count);
+            foreach (var value in values)
+            {
+                if (value != null)
+                {
+                    kept.Add(value);
+                }
+            }
+            return kept.ToImmutable();
+        }
+
+        /// <summary>Adds a field's words, in place of what the file wrote for the same field before.</summary>
+        private static void Keep(List<WordsIniValue> values, Dictionary<string, int> slots, string slot, WordsIniValue value)
+        {
+            if (slots.TryGetValue(slot, out var earlier))
+            {
+                values[earlier] = null;
+            }
+            slots[slot] = values.Count;
+            values.Add(value);
         }
 
         private static readonly char[] LineBreaks = { '\r', '\n' };
