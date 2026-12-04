@@ -14,7 +14,7 @@ namespace WordsXaml.Inspections
         null,
         HighlightingGroupIds.CodeInfo,
         "Unknown words key",
-        "A {l:Words} key that no *-words.ini of the solution declares renders as #key# at run time.",
+        "A {l:Words} key that no words file of the solution declares renders as #key# at run time.",
         Severity.WARNING)]
     [ConfigurableSeverityHighlighting(
         SeverityId,

@@ -31,7 +31,7 @@ src/
   dotnet/                               THE BACKEND (was src/ before the Gradle conversion)
     WordsXaml.Core/          SDK-FREE, tested core.
       Ini/WordsEntry.cs         one resolved key (values per language, plural forms, source line)
-      Ini/WordsIniParser.cs     the *words.ini grammar, as the runtime's WordsParser reads it
+      Ini/WordsIniParser.cs     the words-file grammar, as the runtime's WordsParser reads it
       Ini/WordsIndex.cs         key -> entry map, completion levels, RenderPreview() (one-line, truncated)
       Ini/WordsQuickDoc.cs      the tooltip body: key, preview, forms, file
       Sites/MarkupKeys.cs       the key in {l:Words …} text: positional, Key=, quoted; at a caret
@@ -106,10 +106,18 @@ has any (`forms: #few #other`), and the file that declares it.
 
 - **Core (tested):** everything under `WordsXaml.Core` — parser (the runtime's grammar above), index,
   completion levels, truncated preview, tooltip body, and the key's place in `{l:Words …}` text and in a C#
-  literal. `dotnet test src/dotnet/WordsXaml.Tests` → 91 passing.
+  literal. `dotnet test src/dotnet/WordsXaml.Tests` → 102 passing.
 - **Plugin (compiles against the real 2025.3 SDK):** XAML completion, quick-doc and the unknown-key
   inspection; C# `[WordsKey]` completion and quick-doc. `dotnet build src/dotnet/WordsXaml` → 0 errors
   (warnings are SDK NU1701/MSB3277 noise).
+
+### 1.6.0
+
+A words file is `words.ini`, or a name that ends in `-words.ini`, as the analyzer reads one: the index no
+longer takes `passwords.ini` or `app.words.ini` for one. The unknown-key inspection says "words file"
+where it said `*-words.ini`. The analyzer it ships beside gains PTL003, for the keys a words file names
+itself, and PTL004, an optional rule on how keys are named; PTL001 looks at constructors, indexers,
+attributes and initializers, and checks what a marked method returns unless it says `Origin = true`.
 
 ### 1.5.0
 
@@ -206,7 +214,7 @@ untouched. Requirements: JDK 21 (Rider's bundled JBR works), .NET SDK, and inter
 
 `gradlew` uses Rider's JBR if you point `JAVA_HOME` at it, e.g.
 `JetBrains\JetBrains Rider 2025.3.2\jbr`. Open any Avalonia solution in the sandbox and type
-`{l:Words ` in a `.axaml` — completion should list the keys from the loaded `*words.ini`. In C#, put the
+`{l:Words ` in a `.axaml` — completion should list the keys from the solution's words files. In C#, put the
 caret in `Words.Known["|"]` and press Ctrl+Space.
 
 **From the IDE (recommended loop):** open this folder as a Gradle project in Rider (or IntelliJ), then

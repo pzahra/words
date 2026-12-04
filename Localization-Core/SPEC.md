@@ -1217,9 +1217,10 @@ default folder becomes the nearest ancestor that holds a `.git` or a `.claude`, 
 repository gets one skill at its root; `WordsAgentSkillDir` still overrides it.
 
 **The skill carries the rest.** Once installed, the skill is what an agent reads every
-time, so it says what the notice said in passing: use `words` for every edit of a words
-file, and turn PTL004 on. It names PTL003 and PTL004 beside PTL002. The readme's *Teach
-your agents* says the same three things for anyone who reads it.
+time, and it already says what the notice says in passing: use `words` for every edit of
+a words file, and turn PTL004 on. It names PTL003 and PTL004 beside PTL002, and `Origin`
+beside `[Localized]`. The readme's *Teach your agents* says the same for anyone who
+reads it.
 
 **Other places.** A `helpLinkUri` on the analyzer's rules would put the same advice
 where a key is first misnamed. It belongs to the analyzer's spec and is not planned

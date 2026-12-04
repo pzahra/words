@@ -36,6 +36,12 @@ renderer, says so and is taken at its word:
 static string Missing(string key) => $"#{key}#";
 ```
 
+That's PTL001. Three more rules mind the keys: PTL002 checks each key the code
+names against the words files, PTL003 checks the keys those files name
+themselves, and PTL004, for a project that asks, checks how the keys are named.
+The [package's readme](LocalizationAnalyzer.Package/readme.md) shows each one
+off.
+
 ## What's in this folder
 
 | Project | What it does |

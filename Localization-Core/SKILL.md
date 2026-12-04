@@ -14,6 +14,25 @@ project's `words.ini` and reference it by key. Parameters marked
 `[Localized]` warn (PTL001) when handed a raw string — that warning means
 "move this text into words.ini", not "suppress me".
 
+**Mark what carries localized text.** `[Localized]` on a parameter, property or
+field says it expects localized text, and `[return: Localized]` on a method says
+it hands some back. The promise is checked on both sides: what the method
+returns, and what a marked property's getter returns, must be localized too, so
+a marked method cannot return a literal, an interpolation or a concatenation. A
+method that makes its own text, by joining localized pieces or by a lookup the
+compiler cannot follow, says so and is not checked:
+
+```csharp
+[return: Localized(Origin = true)]
+static string Listed(IEnumerable<Item> items)
+    => string.Join(", ", items.Select(item => Words.Known[item.Key]));
+```
+
+`Origin = true` marks the place text becomes localized. It is not a way to
+quiet PTL001 on English text that belongs in words.ini. An override or an
+implementation answers to the mark of the member it overrides or implements,
+so it need not repeat it.
+
 **Name the file `words.ini`, or end its name in `-words.ini`, and hand it to
 the analyzer**, so a key the code names is checked against the keys the file
 declares (PTL002):
@@ -31,6 +50,29 @@ misspelt key (`Words.Known["menu.flie"]`, `Format("menu.flie", …)`, a
 `#menu.flie#` at run time. A key with a plural form in it
 (`"files#other"`) warns too: code names the key, and the count picks the
 form.
+
+**The file is checked as well.** A value that names a key no file declares, as
+a reference (`{>menu.flie}`), a constant (`{$unt}`) or a plural selector
+(`{0#fiel}`), warns inside the ini, at the brace (PTL003).
+
+**Name keys the way the files already do**: lowercase, words joined by `-`,
+segments by `.`, at most five segments deep (`menu.file.save-as`). A fourth
+rule, PTL004, holds a file to this and tells apart no two names that differ
+only by case or by `-` and `_`. It is off until a project asks, so turn it on
+in a project you set up, with one `.globalconfig` at the repository's root:
+
+```ini
+is_global = true
+dotnet_diagnostic.PTL004.severity = warning
+```
+
+Keep that line in one file: two global files that set it cancel each other. A
+words file the project does not own sits the rule out from an `.editorconfig`:
+
+```ini
+[framework-words.ini]
+words_key_conventions = none
+```
 
 ## The words.ini format
 

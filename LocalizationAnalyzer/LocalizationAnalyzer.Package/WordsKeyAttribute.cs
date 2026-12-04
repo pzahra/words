@@ -14,8 +14,9 @@ namespace PatTech.Localization
 	/// <c>[WordsKey]</c> flags things that take a key used to resolve one. Tooling
 	/// enlists the target in analyzer rule <c>PTL002</c> ("Unknown words key"): a
 	/// compile-time-constant string supplied to the target must be a key declared in a
-	/// <c>*words.ini</c> made available to the compilation as an AdditionalFile, or the
-	/// analyzer reports a warning. The Rider plugin (WordsXaml) uses the same marker to
+	/// words file made available to the compilation as an AdditionalFile, or the
+	/// analyzer reports a warning. A words file is <c>words.ini</c>, or any name that
+	/// ends in <c>-words.ini</c>. The Rider plugin (WordsXaml) uses the same marker to
 	/// offer key completion and tooltips in a string literal at these sites, a member
 	/// that overrides or implements a marked one included.
 	/// </para>

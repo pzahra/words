@@ -186,7 +186,32 @@ labels, typically in the app's own file.
 Use the attribute `[Localized]` to mark the fields, properties and parameters
 that expect localised strings, and `[return: Localized]` on a method that
 provides one. Pass or assign a raw string to a marked target, and the compiler
-warns (PTL001).
+warns (PTL001). What a marked method returns is held to the same promise, so
+it can't hand back a raw string either. A method that makes its own text, by
+joining labels or by a lookup the compiler can't follow, says so and is taken
+at its word:
+
+``` csharp
+[return: Localized(Origin = true)]
+static string Listed(IEnumerable<Item> items)
+	=> string.Join(", ", items.Select(item => Words.Known[item.Key]));
+```
+
+Hand your words file to the build and the keys are checked too:
+
+``` xml
+<ItemGroup>
+	<AdditionalFiles Include="Assets\words.ini" />
+</ItemGroup>
+```
+
+A key the code names that no file declares warns (PTL002), and so does a
+`{>key}` inside the file that names one (PTL003). The file has to be called
+`words.ini`, or have a name that ends in `-words.ini`. And if you'd like your
+keys kept tidy, PTL004 holds their names to a few conventions; it is off until
+you turn it on, and the
+[analyzer's readme](https://www.nuget.org/packages/PatTech.Localization.Analyzer)
+says how.
 
 Use the attribute `[Words("key")]` to mark enum values. The `Enum.Describe`
 function will assume the existence of "key.tooltip", "key.sub" and "key.desc"
@@ -298,6 +323,11 @@ agents discover it on their own. Point `WordsAgentSkillDir` somewhere else if
 your agent reads skills from a different folder. Commit the file; it only
 changes when the package does.
 
+The skill tells an agent two more things worth telling it yourself: to edit
+words files with `words`, the command line that ships with each
+[Wordsmith release](https://github.com/pzahra/words/releases), rather than by
+hand, and to turn on PTL004, the analyzer's rule for how keys are named.
+
 ## Words on the console
 
 Use the Words extension to put Words in the terminal:
@@ -326,6 +356,6 @@ Console.WriteLine(parser.ToInline(Words.Known["main.title"]));
 
 - **[PatTech.Localization.WPF](https://www.nuget.org/packages/PatTech.Localization.WPF)** — Words in the XAML: the `{l:Words key}` markup extension, markdown inlines, converters and image schemes.
 - **[PatTech.Localization.Avalonia](https://www.nuget.org/packages/PatTech.Localization.Avalonia)** — the same, for Avalonia's AXAML.
-- **[PatTech.Localization.Analyzer](https://www.nuget.org/packages/PatTech.Localization.Analyzer)** — the `[Localized]` and `[WordsKey]` attributes and their rules: PTL001 flags a localized seam handed a raw string, and PTL002 checks every key the code names (`Words.Known["key"]`, `Format`, `[Words("key")]`) against the `*words.ini` files given to the build as `AdditionalFiles`, and PTL003 checks the keys those files name themselves, `{>key}`, `{$constant}` and `{0#word}`. Core already depends on it, so you have it.
+- **[PatTech.Localization.Analyzer](https://www.nuget.org/packages/PatTech.Localization.Analyzer)** — the `[Localized]` and `[WordsKey]` attributes and their rules: PTL001 flags a localized seam handed a raw string, PTL002 checks every key the code names (`Words.Known["key"]`, `Format`, `[Words("key")]`) against the words files given to the build as `AdditionalFiles` (`words.ini`, or any name ending in `-words.ini`), PTL003 checks the keys those files name themselves, `{>key}`, `{$constant}` and `{0#word}`, and PTL004, off until you ask, holds the keys' own names to a few conventions. Core already depends on it, so you have it.
 - **Wordsmith** — the desktop editor for `words.ini` files, published on [GitHub Releases](https://github.com/pzahra/words/releases).
 - **words** — the command line that ships beside it, for scripts, build steps and coding agents on Windows, Linux and macOS: it changes one field of a `words.ini` and leaves every other byte where it was. The agent skill above tells agents to reach for it.
