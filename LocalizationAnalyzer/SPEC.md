@@ -759,14 +759,55 @@ passes; a `foreach` variable over a marked array is localized; `Origin` on a val
 parameter or a field changes nothing. The test of a constant alone goes, and the tests
 whose stand-ins return literals mark them origins.
 
-## Faster prefix and marker lookups
+## Faster lookups, tracing and reading
 
 *Planned, not built.*
 
-The prefix check scans every key for each built key, and the marker lookup walks the
-override and interface chain afresh at every site: about 8 s for 1,000 checks of absent
-prefixes against 100,000 keys. Keys sorted once per compilation make a prefix check a
-binary search, and each symbol's answer cached makes the marker lookup once per symbol.
+Four costs grow faster than the code they are paid for. None bites the repo, whose largest
+words file holds 396 values and whose methods are of ordinary size; each is a cliff a
+large solution can walk off. The times are a Debug build's.
+
+**A built key's prefix.** The prefix check scans every key for each built key: about 8 s
+for 1,000 checks of absent prefixes against 100,000 keys. Keys sorted once per compilation
+make a prefix check a binary search.
+
+**A mark's lookup.** PTL002 walks the override and interface chain afresh at every site.
+Each symbol's answer, cached for the compilation, makes it one walk per symbol. PTL001
+takes the same reading with *Origins*, and the same cache.
+
+**A traced local.** Every use of a local rescans the scope that declares it and asks the
+semantic model again for each assignment in it, so a method's cost is its uses times its
+assignments. One local reassigned and handed on 1,000 times in one method takes 61 s, 500
+times 23 s, and 1,000 fresh locals in one method 14 s; 1,000 such sites spread over 50
+methods take just over a second. The rule traces at more places than it did, initializers,
+constructor arguments and returns among them, and *Origins* adds every return of every
+plainly marked member. A scope is walked once: its assignments and `out` arguments are
+gathered by the local they fill, and a local's verdict is kept, for the compilation. The
+verdict kept is the one reached from a use, not one reached part way through tracing
+another local, which a cycle may cut short.
+
+**A words file's places.** For PTL003 the reader keeps each rendered value's text and one
+`int` for every character of it, in every compilation, whether or not PTL003 is on:
+100,000 keys in a 19 MB file keep about 70 MB where the keys alone kept under 10, and take
+2 to 5 s to read where they took 1.5. A place is wanted only for a reference that is
+wrong. A value keeps where the file wrote each of its runs instead: a run starts at each
+line of the value and after each collapsed escape, and a place is found among them. The
+keys and forms, which both rules need, are read at the compilation's start as now; a
+file's values are read in PTL003's own action for that file, so a compilation that turns
+PTL003 off reads none, and files are read side by side.
+
+**Cancelling.** `WordsIniReader.Read` never looks at the cancellation token, and a large
+file is read to its end after the build has moved on. It checks between lines.
+
+**Left as it is.** A value's brace that nothing closes is rescanned to the end of the
+value, so one value of 40,000 open braces takes half a minute. The runtime's parser costs
+the same on the same input, and the port stays in step with it.
+
+**Tests.** The rules' suites pin what is reported, and none of it changes. Each cache
+gains one guard against the cliff coming back, with a bound generous enough to pass on a
+slow machine: 1,000 built keys with absent prefixes against 100,000 keys; one local
+reassigned and handed on 2,000 times in one method; and a file of 100,000 keys read with
+PTL003 off, holding no value.
 
 ## RenderText's base key as a prefix
 
