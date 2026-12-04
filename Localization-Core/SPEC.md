@@ -1159,3 +1159,78 @@ with that thread's `Watch()`. The shape: a trigger per synchronization context,
 each multi-binding taking its own thread's, and a swap pulsing each on its
 own context. The context-less half is built: a `Watch()` from a thread with no
 context leaves the trigger where it was.
+
+## What an agent meets
+
+*Planned, not built.*
+
+A coding agent that adds Words to a project, or works in one that has it, should be
+told once what else there is: the skill, the `words` command line, and the analyzer's
+optional naming rule. Nothing runs when a package is added, so the first build is where
+a package can speak.
+
+**What is there today.** The package carries `SKILL.md` and a targets file, in `build/`
+and `buildTransitive/`, so every project that references Core, directly, through
+another package or through a project reference, runs it. Setting
+`<WordsAgentSkill>true</WordsAgentSkill>` copies the skill into the project's own
+`.claude/skills/pattech-words/`. Nothing says so unless the readme is read.
+
+**The notice.** While `WordsAgentSkill` is not set either way, the targets file prints
+one message of high importance:
+
+```
+Words (MyApp): coding agents working here have a skill, a command line and a naming rule to set up.
+  1. Skill: add <WordsAgentSkill>true</WordsAgentSkill> to Directory.Build.props; the next build
+     installs it. It can be read now at <the package's path>/skills/pattech-words/SKILL.md.
+  2. Command line: `words` edits words files. If it is not on the PATH, ask your user to install it
+     from github.com/pzahra/words/releases.
+  3. Naming rule: add `dotnet_diagnostic.PTL004.severity = warning` to the one .globalconfig at
+     the repository's root.
+  To silence this: <WordsAgentSkill>false</WordsAgentSkill>.
+```
+
+It names the project, since a build's output does not. It gives the skill's path in the
+package, which any agent can read at once, whatever folder it keeps skills in. The
+command line is a download an agent cannot make alone, so the line is worded as
+something to ask for. The naming rule's line says one file at the root because two
+global files that set the same key cancel each other, and the rule is then off.
+
+**Once, and before the compile.** A message in a target prints on every build, once per
+project and per target framework: five projects print five copies each time. So the
+target writes a stamp under the project's `obj` folder and is skipped while it stands,
+and the notice is seen on the first build of a checkout and not again. It hooks
+`BeforeBuild`, since a hook on `Build` runs after the compile and a project that fails
+to compile, an agent's usual first build, would print nothing.
+
+**Who sees it.** The SDK's terminal logger, which a person at a terminal gets, does not
+show a high-importance message at normal verbosity; output that is redirected, as an
+agent's tool and a build server capture it, does. So the notice already reaches agents
+and logs rather than people, with no test of who is building. It is skipped under
+`ContinuousIntegrationBuild` and `CI`, which keeps it out of build servers' logs. A gate
+on an agent's own environment (Claude Code sets `CLAUDECODE=1`) would narrow it further
+and miss every agent that sets nothing; it is left out unless the notice proves to
+bother people on older SDKs, whose console logger shows it, once.
+
+**Where the skill lands.** Set in `Directory.Build.props`, which is where the notice
+points, the property is true for every project, and each would get its own copy. The
+default folder becomes the nearest ancestor that holds a `.git` or a `.claude`, so a
+repository gets one skill at its root; `WordsAgentSkillDir` still overrides it.
+
+**The skill carries the rest.** Once installed, the skill is what an agent reads every
+time, so it says what the notice said in passing: use `words` for every edit of a words
+file, and turn PTL004 on. It names PTL003 and PTL004 beside PTL002. The readme's *Teach
+your agents* says the same three things for anyone who reads it.
+
+**Other places.** A `helpLinkUri` on the analyzer's rules would put the same advice
+where a key is first misnamed. It belongs to the analyzer's spec and is not planned
+here.
+
+**What it waits for.** PTL004, which the analyzer's spec plans
+([../LocalizationAnalyzer/SPEC.md](../LocalizationAnalyzer/SPEC.md)), and an `api/`
+release, since the targets file and the skill ship in Core's package.
+
+**Tests.** A scratch solution against the packed package, restored from a feed and a
+package cache of its own so that a repacked version is not served stale: the notice is
+printed once per project on the first build and not on the second, on a build that
+fails to compile, and not when the property is `true` or `false` or under `CI`; and the
+skill installs once, at the repository's root.
