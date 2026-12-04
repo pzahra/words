@@ -1,8 +1,9 @@
 # Words analyzer and Rider plugin — what they check and offer
 
-The analyzer is the `PatTech.Localization.Analyzer` package: three Roslyn rules, PTL001 on
-`[Localized]`, PTL002 on `[WordsKey]` and PTL003 on the keys a words file names, and the
-small assembly that defines both attributes. The Rider plugin, WordsXaml (under `../WordsXaml/`), offers the same keys as
+The analyzer is the `PatTech.Localization.Analyzer` package: four Roslyn rules, PTL001 on
+`[Localized]`, PTL002 on `[WordsKey]`, PTL003 on the keys a words file names and PTL004,
+which a project turns on, on how its keys are named, and the small assembly that defines
+both attributes. The Rider plugin, WordsXaml (under `../WordsXaml/`), offers the same keys as
 completion and tooltips in the editor, in XAML and in C#, and squiggles an unknown key
 where the compiler cannot look; it ships on the analyzer's release track. Neither
 references the runtime: each copies the runtime's reading of a `words.ini`, and the
@@ -383,10 +384,11 @@ LocalizedSample builds with one PTL001 and one PTL002 on purpose, against its
 ## Release tracking and the package
 
 **The rules' record.** `AnalyzerReleases.Shipped.md` lists PTL001 under Release 1.0 and
-PTL002 under Release 1.4.0; `AnalyzerReleases.Unshipped.md` holds PTL003. A new rule goes
-into Unshipped and moves under a release's heading when that release is cut. The files
-are a record kept by hand: the analyzer project does not hand them to its build as
-AdditionalFiles, so the release-tracking analyzers do not check them.
+PTL002 under Release 1.4.0; `AnalyzerReleases.Unshipped.md` holds PTL003 and PTL004, the
+second as `Disabled`. A new rule goes into Unshipped and moves under a release's heading
+when that release is cut. The analyzer's build reads both files and warns when a rule the
+code reports is missing from them, or one they list is reported by no analyzer; it reads
+a rule from a descriptor written out with `new`, not from one a helper makes.
 
 **The package.** `LocalizationAnalyzer.Package` packs `PatTech.Localization.Analyzer` at
 `AnalyzerVersion` (`Versions.props`):
@@ -684,50 +686,71 @@ and under the key's header written again.
 
 ## PTL004: a key's name by convention
 
-*Planned, not built.*
-
 The grammar lets a key be named many ways the runtime reads without complaint and a
 person reads with one: `Main.Title`, `no_spell_checker`, `café.titre`, a name six
 segments deep. PTL004 ("Words key name breaks a convention", category
-`PatTech.Localization`, a warning) reports a declared key whose full name breaks one of a
-few conventions. None is a rule of the runtime's, so PTL004 is off until a project asks
-for it.
+`PatTech.Localization`, a warning) reports a declared key whose name breaks one of a few
+conventions. None is a rule of the runtime's, so PTL004 is off until a project asks for
+it.
 
 **Turning it on.** The rule is not enabled by default. A project that wants it says so by
-its ID, in a `.globalconfig`:
+its ID, in one `.globalconfig` at its root:
 
 ```ini
 is_global = true
 dotnet_diagnostic.PTL004.severity = warning
 ```
 
-A report in a words file has no source file, so no section of an `.editorconfig` speaks
-for it; the global file, `WarningsAsErrors` and `NoWarn` do. It is an ID of its own for
-the reason PTL003 is: a project takes or leaves it alone.
+A report in a words file has no source file, so no section of an `.editorconfig` sets its
+severity. The global file does, and so do `WarningsAsErrors` and `WarningsNotAsErrors`,
+either of which turns the rule on by naming it, and `NoWarn`, which wins. Two global
+files that set the line cancel each other: the compiler says so and the rule stays off,
+so it goes in one. While the rule is off, no header's place is read.
 
-**Where it reports.** In the words file, at the header that writes the name, on the name
-between its brackets. A name is judged whole, as the reader resolves it, a `[.child]`
-against its base; a segment is judged at the header that writes it, so a `[Main]` that
-breaks a convention is reported once and its `[.title]` is not reported for it again. A
-header whose name is no key name declares no key and is not looked at. A constant,
-`[$unit]`, follows the same conventions after its `$`.
+**Which conventions a file keeps.** All five, unless a section of an `.editorconfig` that
+matches the words file says otherwise with `words_key_conventions`: any of `lowercase`,
+`hyphens`, `plain`, `near-duplicates` and `depth`, comma-separated, or `none`. That is how
+a file a project hands over and does not own is left alone, and how a project whose keys
+are French keeps the rest:
+
+```ini
+[framework-words.ini]
+words_key_conventions = none
+
+[fr-words.ini]
+words_key_conventions = lowercase, hyphens, near-duplicates, depth
+```
+
+**Where it reports.** In the words file, on the name between a header's brackets. A name
+is judged segment by segment, as the reader resolves it, a `[.child]` against its base,
+and a segment is told at the header that writes it: a `[Main]` is reported and its
+`[.title]` is not. A segment that many headers write, the `Demo` of nine `[Demo.x]` with
+no `[Demo]` among them, is told once in a file, at the first. A header draws at most one
+report of a convention, however many of its segments break it. A header whose name is no
+key name declares no key and is not looked at. A constant, `[$unit]`, follows the
+conventions after its `$`.
 
 **The conventions.**
 
-- **Lowercase.** No segment has an uppercase letter. Keys are compared case and all, so
+- **Lowercase.** No segment has one of `A` to `Z`. Keys are compared case and all, so
   `Main.Title` beside a `main.title` in code is the commonest way to `#key#`, and one case
   for every name leaves nothing to remember. This takes `noSpellChecker` with it.
-- **Hyphens join words.** A segment's words are joined by `-`, not by `_`:
-  `no-spell-checker`.
+- **Hyphens join words.** A segment's words are joined by one `-` each, as
+  `no-spell-checker`: it has no `_`, and no `-` that leads it, ends it or follows
+  another.
 - **Plain characters.** A segment is made of `a` to `z`, `0` to `9` and `-`. The grammar
   takes any identifier character, and a name outside these is hard to type where code
-  names it and open to characters that look alike.
-- **No near-duplicates.** No two declared names differ only by case, or only by `-` and
-  `_`, in one file or across the compilation's files: `file.save-as` beside
-  `file.save_as` is one name written two ways. It is reported at the later of the two as
-  the files are handed over, names the earlier, and stands in place of the case or
-  underscore report that header would draw too. The same name declared twice is no
-  near-duplicate: a later file may write a key again.
+  names it and open to characters that look alike. An uppercase letter and a `_` answer
+  to the two conventions above and are not reported here as well.
+- **No near-duplicates.** No two segments under one parent differ only by case, or by `-`
+  and `_`, in one file or across the compilation's files: `file.save-as` beside
+  `file.save_as` is one name written two ways. Segments are compared lowercased, with `_`
+  read as `-`. The report is at the spelling that is off the conventions and names the
+  other; the spelling that keeps them is not reported, and where neither does each names
+  the other. It stands in place of the case or underscore report the segment would draw.
+  What hangs under two such parents is not told again: `Main.title` and `main.title`
+  differ in their parents and not in themselves. The same name declared twice is one
+  name: a later file may write a key again.
 - **Five segments.** A name has at most five. A sixth says the tree probably needs
   restructuring. It is reported at each header whose name runs past five, the `[.f]` that
   takes `a.b.c.d.e` to six among them.
@@ -735,29 +758,38 @@ header whose name is no key name declares no key and is not looked at. A constan
 A segment may start with a digit (`errors.404`), and a key may stand alone in one segment
 (`greeting`): neither is a convention here. Nor is a name's length.
 
-**The messages** say which convention and why: ``'Main.Title' has an uppercase letter;
-keys are compared case and all, and the convention is lowercase``, ``'file.save_as'
-joins words with '_'; the convention is '-'``, ``'café.titre' has a character outside
-a-z, 0-9 and '-'``, ``'file.save_as' differs from 'file.save-as' only by case or by '-'
-and '_'``, and ``'a.b.c.d.e.f' has 6 segments; a name deeper than 5 probably needs
+**The messages** give the full name and say which convention and why:
+``'Main.Title' has an uppercase letter; keys are compared case and all, and the
+convention is lowercase``, ``'file.save_as' has a '_', or a '-' that joins no two words;
+the convention is one '-' between words``, ``'café.titre' has a character outside a-z,
+0-9 and '-'``, ``'file.save_as' differs from 'file.save-as' only by case or by '-' and
+'_'``, and ``'a.b.c.d.e.f' has 6 segments; a name deeper than 5 probably needs
 restructuring``.
 
 **What it leaves alone.** The names code hands to a `[WordsKey]`: PTL002 already says when
 one is not declared, and a declared one is judged where it is declared. A key's values,
-which PTL003 reads. The plugin and Wordsmith's own check of a new key's name, which could
-say the same and are not planned here.
+which PTL003 reads. A words file that reaches no compilation, as Authoring's embedded
+ones do not. The plugin and Wordsmith's own check of a new key's name, which could say
+the same.
 
-**Why.** Every key in this repo's eleven words files, 521 of them, already keeps all five,
-at one to four segments. The conventions are what the files do, written down so a file
-that drifts is told.
+**Why.** Every key in this repo's eleven words files, some 520 names, already keeps all
+five, at one to four segments. The conventions are what the files do, written down so a
+file that drifts is told.
 
-**Tests.** `WordsKeyConventionTests`: each convention is reported at the header that
-writes the offending segment, on its name, and at no child of it; a relative header's
-full name is judged, the sixth segment it adds among them, five passing; a constant is
-judged after its `$`; a near-duplicate is reported once, at the later header, in one file
-and across two, in place of its case report, and the same name declared twice is not; a
-digit-led segment and a one-segment key pass; a header that is no key name is not looked
-at; nothing is reported until the rule is turned on; and the repo's own words files pass.
+**Tests.** `WordsKeyConventionTests`: each convention is reported on the name of the
+header that breaks it, a trailing and a doubled `-`, a camel-cased segment and a constant
+after its `$` among them, a segment with a `_` and a letter outside the plain ones drawing
+both of theirs, while a child of a bad base, a digit-led segment, a one-segment key and a
+header that is no key name draw none; a segment three headers write is reported at the
+first alone, a new bad segment under it at its own header, and a header that breaks two
+conventions once for each; a name is reported at each header that runs past five
+segments, a relative one's sixth and seventh among them, five passing; a near-duplicate
+is reported at the spelling that is off, naming the other, in one file and across two,
+in place of its case or underscore report, each of two off spellings naming the other,
+while the children of two such parents and a name declared in two files draw none; a
+file keeps the conventions its `.editorconfig` section names, `none` exempting it; the
+rule reports nothing until a compilation turns it on; and the repo's own words files,
+found from its root, keep every convention.
 
 ## Origins: where text becomes localized
 

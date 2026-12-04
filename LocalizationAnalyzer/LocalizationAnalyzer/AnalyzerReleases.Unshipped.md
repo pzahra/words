@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 PTL003 | PatTech.Localization | Warning | WordsKeyAnalyzer: a reference, constant or selector in a words.ini value must name a declared words key
+PTL004 | PatTech.Localization | Disabled | WordsKeyAnalyzer: a key a words.ini declares keeps the naming conventions

@@ -120,12 +120,72 @@ namespace LocalizationAnalyzer
                     isEnabledByDefault: true,
                     description: ReferenceDescription);
 
+        /// <summary>The diagnostic ID of the conventions a declared key's name is held to.</summary>
+        public const string ConventionDiagnosticId = "PTL004";
+        /// <summary>The short title shown for PTL004 diagnostics.</summary>
+        public const string ConventionTitle = "Words key name breaks a convention";
+        /// <summary>The long-form description of what PTL004 holds a name to.</summary>
+        public const string ConventionDescription = "A key a words.ini declares is named in lowercase, in a-z, 0-9 and '-', with one '-' between words, at most five segments deep, and unlike any other name but for its spelling.";
+
+        /// <summary>Fires at a header that writes a segment with an uppercase letter. Off until a project turns PTL004 on.</summary>
+        public static readonly DiagnosticDescriptor UppercaseKeyDiagnostic
+            = new DiagnosticDescriptor(
+                    ConventionDiagnosticId,
+                    ConventionTitle,
+                    "'{0}' has an uppercase letter; keys are compared case and all, and the convention is lowercase",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: false,
+                    description: ConventionDescription);
+        /// <summary>Fires at a header that writes a segment with a <c>_</c>, or a <c>-</c> that joins no two words. Off until a project turns PTL004 on.</summary>
+        public static readonly DiagnosticDescriptor MisjoinedKeyDiagnostic
+            = new DiagnosticDescriptor(
+                    ConventionDiagnosticId,
+                    ConventionTitle,
+                    "'{0}' has a '_', or a '-' that joins no two words; the convention is one '-' between words",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: false,
+                    description: ConventionDescription);
+        /// <summary>Fires at a header that writes a segment with a character outside a-z, 0-9 and <c>-</c>. Off until a project turns PTL004 on.</summary>
+        public static readonly DiagnosticDescriptor OddCharacterKeyDiagnostic
+            = new DiagnosticDescriptor(
+                    ConventionDiagnosticId,
+                    ConventionTitle,
+                    "'{0}' has a character outside a-z, 0-9 and '-'",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: false,
+                    description: ConventionDescription);
+        /// <summary>Fires at a header that writes a segment another key spells differently. Off until a project turns PTL004 on.</summary>
+        public static readonly DiagnosticDescriptor NearDuplicateKeyDiagnostic
+            = new DiagnosticDescriptor(
+                    ConventionDiagnosticId,
+                    ConventionTitle,
+                    "'{0}' differs from '{1}' only by case or by '-' and '_'",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: false,
+                    description: ConventionDescription);
+        /// <summary>Fires at a header whose name is more than five segments deep. Off until a project turns PTL004 on.</summary>
+        public static readonly DiagnosticDescriptor DeepKeyDiagnostic
+            = new DiagnosticDescriptor(
+                    ConventionDiagnosticId,
+                    ConventionTitle,
+                    "'{0}' has {1} segments; a name deeper than 5 probably needs restructuring",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: false,
+                    description: ConventionDescription);
+
         /// <summary>
         /// The descriptors this analyzer can report: PTL002's for code (exact key, leading prefix and
-        /// no key name) and PTL003's for a words.ini (unknown key and no key name).
+        /// no key name), PTL003's for a words.ini (unknown key and no key name) and PTL004's for a
+        /// declared key's name, which are off until a project turns them on.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
-            = ImmutableArray.Create(UnknownKeyDiagnostic, UnknownKeyPrefixDiagnostic, InvalidKeyDiagnostic, UnknownReferenceDiagnostic, InvalidReferenceDiagnostic);
+            = ImmutableArray.Create(UnknownKeyDiagnostic, UnknownKeyPrefixDiagnostic, InvalidKeyDiagnostic, UnknownReferenceDiagnostic, InvalidReferenceDiagnostic,
+                    UppercaseKeyDiagnostic, MisjoinedKeyDiagnostic, OddCharacterKeyDiagnostic, NearDuplicateKeyDiagnostic, DeepKeyDiagnostic);
 
         /// <summary>
         /// Reads the <c>*words.ini</c> AdditionalFiles once per compilation, then (only if any keys were
@@ -140,7 +200,9 @@ namespace LocalizationAnalyzer
 
             context.RegisterCompilationStartAction(start =>
             {
-                var words = WordsIniReader.Load(start.Options.AdditionalFiles, start.CancellationToken);
+                // PTL004 is off until asked for, and its headers are read for no one else
+                var conventions = UppercaseKeyDiagnostic.GetEffectiveSeverity(start.Compilation.Options) != ReportDiagnostic.Suppress;
+                var words = WordsIniReader.Load(start.Options.AdditionalFiles, start.CancellationToken, conventions);
                 var keys = words.Keys;
                 if (keys.Count == 0)
                 {
@@ -173,6 +235,11 @@ namespace LocalizationAnalyzer
                 // operation action is handed
                 start.RegisterSyntaxNodeAction(c => AnalyzeSignature(c, keys), LocalSignature.Kinds);
                 start.RegisterAdditionalFileAction(c => AnalyzeIni(c, words));
+                if (conventions)
+                {
+                    var siblings = WordsKeyConventions.Siblings(keys);
+                    start.RegisterAdditionalFileAction(c => AnalyzeNames(c, words, siblings));
+                }
             });
         }
 
@@ -183,21 +250,7 @@ namespace LocalizationAnalyzer
         /// </summary>
         private static void AnalyzeIni(AdditionalFileAnalysisContext context, WordsIniSet words)
         {
-            // the file's own entry, or the first of its path when the host hands over another
-            // object for the same file
-            WordsIniFile file = null;
-            foreach (var candidate in words.Files)
-            {
-                if (ReferenceEquals(candidate.File, context.AdditionalFile))
-                {
-                    file = candidate;
-                    break;
-                }
-                if (file is null && candidate.File.Path == context.AdditionalFile.Path)
-                {
-                    file = candidate;
-                }
-            }
+            var file = FileOf(words, context.AdditionalFile);
             var source = file is null ? null : context.AdditionalFile.GetText(context.CancellationToken);
             if (source is null)
             {
@@ -222,6 +275,79 @@ namespace LocalizationAnalyzer
                         var location = Location.Create(context.AdditionalFile.Path, span, source.Lines.GetLinePositionSpan(span));
                         context.ReportDiagnostic(Diagnostic.Create(problem, location, target));
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The file's own entry, or the first of its path when the host hands over another
+        /// object for the same file.
+        /// </summary>
+        private static WordsIniFile FileOf(WordsIniSet words, AdditionalText handed)
+        {
+            WordsIniFile file = null;
+            foreach (var candidate in words.Files)
+            {
+                if (ReferenceEquals(candidate.File, handed))
+                {
+                    return candidate;
+                }
+                if (file is null && candidate.File.Path == handed.Path)
+                {
+                    file = candidate;
+                }
+            }
+            return file;
+        }
+
+        /// <summary>
+        /// PTL004, a declared key's name: each convention the file keeps, reported at the header
+        /// that writes the segment that breaks it. A section of an <c>.editorconfig</c> that
+        /// matches the file may say which conventions those are.
+        /// </summary>
+        private static void AnalyzeNames(AdditionalFileAnalysisContext context, WordsIniSet words, Dictionary<string, SortedSet<string>> siblings)
+        {
+            var file = FileOf(words, context.AdditionalFile);
+            var source = file is null ? null : context.AdditionalFile.GetText(context.CancellationToken);
+            if (source is null)
+            {
+                return;
+            }
+            context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.AdditionalFile)
+                .TryGetValue(WordsKeyConventions.OptionName, out var chosen);
+            var conventions = WordsKeyConventions.Parse(chosen);
+            if (conventions.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var problem in WordsKeyConventions.Problems(file.Headers, siblings, conventions))
+            {
+                var span = problem.Header.Name;
+                // a header read from another text than this one names no place in it
+                if (span.End > source.Length)
+                {
+                    return;
+                }
+                var location = Location.Create(context.AdditionalFile.Path, span, source.Lines.GetLinePositionSpan(span));
+                var key = problem.Header.Key;
+                switch (problem.Convention)
+                {
+                    case WordsKeyConvention.Lowercase:
+                        context.ReportDiagnostic(Diagnostic.Create(UppercaseKeyDiagnostic, location, key));
+                        break;
+                    case WordsKeyConvention.Hyphens:
+                        context.ReportDiagnostic(Diagnostic.Create(MisjoinedKeyDiagnostic, location, key));
+                        break;
+                    case WordsKeyConvention.Plain:
+                        context.ReportDiagnostic(Diagnostic.Create(OddCharacterKeyDiagnostic, location, key));
+                        break;
+                    case WordsKeyConvention.NearDuplicates:
+                        context.ReportDiagnostic(Diagnostic.Create(NearDuplicateKeyDiagnostic, location, key, problem.Other));
+                        break;
+                    case WordsKeyConvention.Depth:
+                        context.ReportDiagnostic(Diagnostic.Create(DeepKeyDiagnostic, location, key, problem.Segments));
+                        break;
                 }
             }
         }

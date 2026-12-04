@@ -11,6 +11,9 @@ namespace LocalizationAnalyzer.Test
         {
             public Test()
             {
+                // the harness reports a rule that is off by default; PTL004 is a project's choice,
+                // and a suite that wants it takes this back out
+                DisabledDiagnostics.Add(WordsKeyAnalyzer.ConventionDiagnosticId);
                 SolutionTransforms.Add((solution, projectId) =>
                 {
                     var compilationOptions = solution.GetProject(projectId).CompilationOptions;

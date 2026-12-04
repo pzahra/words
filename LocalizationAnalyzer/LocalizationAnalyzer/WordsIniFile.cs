@@ -34,16 +34,42 @@ namespace LocalizationAnalyzer
         }
     }
 
-    /// <summary>One <c>*words.ini</c>: the values in it that a runtime renders, in the order written.</summary>
+    /// <summary>
+    /// One <c>*words.ini</c>: the values in it that a runtime renders, in the order written,
+    /// and, where PTL004 asks for them, the headers that declare its keys.
+    /// </summary>
     internal sealed class WordsIniFile
     {
         public AdditionalText File { get; }
         public ImmutableArray<WordsIniValue> Values { get; }
+        public ImmutableArray<WordsIniHeader> Headers { get; }
 
-        public WordsIniFile(AdditionalText file, ImmutableArray<WordsIniValue> values)
+        public WordsIniFile(AdditionalText file, ImmutableArray<WordsIniValue> values, ImmutableArray<WordsIniHeader> headers)
         {
             File = file;
             Values = values;
+            Headers = headers;
+        }
+    }
+
+    /// <summary>A header that declares a key: the key's full name, and where the file writes the header's own.</summary>
+    internal sealed class WordsIniHeader
+    {
+        /// <summary>The key, as resolved: a <c>[.child]</c>'s base and all.</summary>
+        public string Key { get; }
+        /// <summary>
+        /// How much of <see cref="Key"/> an earlier header wrote: a <c>[.child]</c>'s base, and
+        /// nothing of a full header's.
+        /// </summary>
+        public int Written { get; }
+        /// <summary>The name between the brackets, in the file.</summary>
+        public TextSpan Name { get; }
+
+        public WordsIniHeader(string key, int written, TextSpan name)
+        {
+            Key = key;
+            Written = written;
+            Name = name;
         }
     }
 
@@ -106,7 +132,7 @@ namespace LocalizationAnalyzer
             => path != null && WordsFileName.IsMatch(path.Substring(path.LastIndexOfAny(Separators) + 1));
 
         /// <summary>Reads every AdditionalFile that <see cref="IsWordsFile"/> names.</summary>
-        public static WordsIniSet Load(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken)
+        public static WordsIniSet Load(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken, bool withHeaders = false)
         {
             ImmutableHashSet<string>.Builder keys = null;
             ImmutableHashSet<string>.Builder forms = null;
@@ -129,7 +155,12 @@ namespace LocalizationAnalyzer
                     forms = ImmutableHashSet.CreateBuilder(StringComparer.Ordinal);
                     files = ImmutableArray.CreateBuilder<WordsIniFile>();
                 }
-                files.Add(new WordsIniFile(file, Read(text.ToString(), keys, forms)));
+                var headers = withHeaders ? new List<WordsIniHeader>() : null;
+                var values = Read(text.ToString(), keys, forms, headers);
+                files.Add(new WordsIniFile(
+                    file,
+                    values,
+                    headers is null ? ImmutableArray<WordsIniHeader>.Empty : headers.ToImmutableArray()));
             }
 
             return keys is null ? WordsIniSet.Empty : new WordsIniSet(keys.ToImmutable(), forms.ToImmutable(), files.ToImmutable());
@@ -145,7 +176,11 @@ namespace LocalizationAnalyzer
         /// category, or <c>#one</c>. A field written again replaces what the file wrote for it
         /// before, as the provider's entry is replaced, so the earlier words are no value.
         /// </summary>
-        internal static ImmutableArray<WordsIniValue> Read(string text, ImmutableHashSet<string>.Builder keys, ImmutableHashSet<string>.Builder forms)
+        internal static ImmutableArray<WordsIniValue> Read(
+                string text,
+                ImmutableHashSet<string>.Builder keys,
+                ImmutableHashSet<string>.Builder forms,
+                List<WordsIniHeader> headers = null)
         {
             var values = new List<WordsIniValue>();
             // where each field's words stand in values: its key, language and form
@@ -194,8 +229,10 @@ namespace LocalizationAnalyzer
                 {
                     var name = block.Groups[1].Value;
                     // [] names no key, and leaves none for a [.child] to resolve against
+                    var fromBase = 0;
                     if (name.StartsWith(".", StringComparison.Ordinal))
                     {
+                        fromBase = baseKey.Length;
                         currentKey = baseKey + name;
                     }
                     else
@@ -206,6 +243,13 @@ namespace LocalizationAnalyzer
                     if (isKey)
                     {
                         keys.Add(currentKey);
+                        if (headers != null)
+                        {
+                            headers.Add(new WordsIniHeader(
+                                currentKey,
+                                fromBase,
+                                new TextSpan(start + block.Groups[1].Index, name.Length)));
+                        }
                     }
                     continue;
                 }

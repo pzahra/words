@@ -73,6 +73,27 @@ A words file is one named `words.ini`, or whose name ends in `-words.ini`
 (`app-words.ini`, not `passwords.ini`). Without one among the AdditionalFiles, PTL002
 and PTL003 stay quiet.
 
+There is a fourth rule for those who want their keys tidy. PTL004 holds a declared
+key's name to five conventions: lowercase, one `-` between words, only `a` to `z`,
+`0` to `9` and `-`, no two names that differ only by case or by `-` and `_`, and at
+most five segments. It is off until you ask, in a `.globalconfig` at your root:
+
+``` ini
+is_global = true
+dotnet_diagnostic.PTL004.severity = warning
+```
+
+```
+words.ini(40,2): warning PTL004: 'Main.Title' has an uppercase letter; keys are compared case and all, and the convention is lowercase
+```
+
+A words file you don't own can sit it out, from an `.editorconfig`:
+
+``` ini
+[framework-words.ini]
+words_key_conventions = none
+```
+
 ## Getting it
 
 You usually don't have to. `PatTech.Localization.Core` depends on this package,
@@ -84,7 +105,7 @@ use Words, reference it directly:
 <PackageReference Include="PatTech.Localization.Analyzer" Version="1.5.0" />
 ```
 
-It adds the PTL001, PTL002 and PTL003 analyzers and a small `PatTech.Localization.dll`
+It adds the PTL001 to PTL004 analyzers and a small `PatTech.Localization.dll`
 that defines `[Localized]` and `[WordsKey]`, and nothing else — no other package
 dependencies come along.
 

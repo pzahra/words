@@ -40,7 +40,7 @@ static string Missing(string key) => $"#{key}#";
 
 | Project | What it does |
 |---|---|
-| `LocalizationAnalyzer` | The Roslyn analyzers themselves (rules PTL001, PTL002 and PTL003). |
+| `LocalizationAnalyzer` | The Roslyn analyzers themselves (rules PTL001 to PTL004). |
 | `LocalizationAnalyzer.Package` | Packs the analyzers and the `LocalizedAttribute` and `WordsKeyAttribute` into the `PatTech.Localization.Analyzer` NuGet package. |
 | `LocalizationAnalyzer.Test` | MSTest suite that feeds the analyzer little programs and checks it complains at the right ones. |
 | `LocalizationAnalyzer.Vsix` | Debug harness. F5 launches an experimental Visual Studio (`/rootsuffix Roslyn`) with the analyzer installed, breakpoints and all. It only deploys when built inside Visual Studio, so `dotnet build` stays happy. |
@@ -65,5 +65,5 @@ hit as it types.
 
 ## The spec
 
-What both rules check, exactly, and what the Rider plugin that ships beside the
+What the rules check, exactly, and what the Rider plugin that ships beside the
 analyzer offers, is in [SPEC.md](SPEC.md).
