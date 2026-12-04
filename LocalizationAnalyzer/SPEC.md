@@ -632,29 +632,56 @@ A `[return: Localized]` mark says two things today, and the rule cannot tell the
 pass localized text on" and "this is where text becomes localized". So it takes the mark at
 its word and reports a constant alone (*What a marked method returns*). A named
 value on the attribute tells the two apart, and the plain mark becomes a promise that is
-checked.
+checked. It is built before analyzer 1.6.0 is cut, so the report of a constant alone never
+ships and the mark changes its meaning once.
 
 **The mark.** `LocalizedAttribute` gains `public bool Origin { get; set; }`:
 `[return: Localized(Origin = true)]` on a method, `[Localized(Origin = true)]` on a property
 or an indexer. It says the member makes its text localized by its own means: a lookup, a
-renderer, a join of labels it vouches for. `Origin = false` is the plain mark. It is read
-as `[Localized]` is read everywhere in the rule, off the declaration itself, so an override
-or an implementation answers to the mark it carries and not to its base's.
+renderer, a join of labels it vouches for. `Origin = false` is the plain mark.
+
+**Whose mark.** PTL001 reads a mark off the declaration itself today, so an implementation
+that does not repeat its interface's mark is unmarked: callers through the interface trust
+it, and nothing checks it. A promise that is checked cannot be shed by leaving the mark
+off, so the rule takes PTL002's reading (*The targets*): a member that carries no mark of
+its own answers to the member it overrides or implements, at any remove, plain or origin
+as that one is. Its own mark comes first, then the nearest up the override chain, then an
+interface member's; where two interface members disagree, the plain one holds. `Origin`
+on an interface or an abstract member says that each implementation makes its own
+text, as every `IWords` does. The reading holds for the whole rule: a read of such a member
+counts as localized, and what it is handed is checked.
 
 **A plain mark is checked.** Each value a method marked `[return: Localized]` returns must
 be localized, as an argument to a marked parameter must: every `return` statement and
-expression body, a `yield return` as one element, an array element by element, each
-offending arm of a `?:` or a switch on its own. A literal, an interpolation, a
-concatenation, an unmarked call and an unmarked member are all reported; `null`, `default`,
-`""` and `string.Empty` pass and a local is traced, as everywhere in the rule. A return
-inside a lambda or a local function answers to that function's own mark. A marked
-property's or indexer's getter is checked the same way where it has a body; an
-auto-property has nothing to check.
+expression body, an `async` method's among them, a `yield return` as one element, an
+array or a collection written out element by element, each offending arm of a `?:`, a
+switch or a `??` on its own. A literal, an interpolation, a concatenation, an unmarked
+call and an unmarked member are all reported; `null`, `default`, `""` and `string.Empty`
+pass and a local is traced, as everywhere in the rule. A return inside a lambda or a local
+function answers to that function's own mark, and a lambda's to none: the delegate it
+becomes is not looked at. A marked property's or indexer's getter is checked the same way
+where it has a body; an auto-property has nothing to check.
+
+**What is checked is text.** A return is checked where its value is a `string`, or an
+array or a collection written out. A value of any other type is taken at the mark's word:
+a `Task<string>` made by hand, a query over marked members, a control. The rule has no
+reading of what is inside those, and would only ever flag them.
 
 **An origin is not checked.** Nothing a member marked `Origin = true` returns is looked at,
 a constant included: the rule stops where the text is made. A call to it, or a read of it,
 counts as localized exactly as a plainly marked member's does. On a property the value
 speaks for the getter alone, and what is assigned to the property is checked as before.
+
+**One or the other.** A member is an origin as a whole. One that makes text on some paths
+and passes it on along others keeps its plain mark, and its check, by handing the making
+to a helper marked an origin: Core's `ConvertValue` passes a value through on two returns
+and builds a `#…#` marker on two, and the marker goes to such a helper.
+
+**Built text is made text.** A concatenation, an interpolation, `string.Format` and a
+string's own methods (`Trim`, `ToUpper`) build a new text from what they are given, and
+are not localized whatever went in, as at an argument today. A plainly marked method
+that returns one is reported. It is an origin and says so, or it builds the text where
+the words can shape it, with `Words.Format`.
 
 **An `out` parameter.** A marked `out` parameter hands text out as a return does, and may
 be where it is made. `[Localized(Origin = true)] out string text` says so: nothing the
@@ -663,44 +690,74 @@ it, which is checked today, and each `out` or `ref` argument it is handed on as,
 parameter must be marked, which is not. So a method that fills its marked `out` from a
 dictionary's `TryGetValue` is an origin and says so. At a call either kind fills a local
 with localized text. On any other parameter, and on a field, `Origin` says nothing and is
-ignored.
+ignored, without a report.
 
 **A property's own text.** Inside a marked property's accessors, `value` and `field` are
 the property's text and count as localized, so `get => field;` passes, and `title = value`
-may fill a marked backing field without a warning, which it draws today. A backing field
-declared by hand passes its getter when it is marked itself.
+may fill a marked backing field without a warning, which it draws today. An assignment to
+`field` there is an assignment to the property and is checked as one, so
+`set => field = "raw: " + value;` is reported. A backing field declared by hand passes its
+getter when it is marked itself.
+
+**What the check needs read.** Two shapes a getter and an iterator lean on, which the rule
+does not read today. `??=` is an assignment: to a marked target its right side is
+checked, as `=`'s is, and used as a value it is `a ?? b`, so a lazy
+`get => field ??= Words.Known[key];` passes and `vm.Title ??= "raw"` is reported. A
+`foreach` variable over a marked array or collection is one of its texts, so
+`foreach (var line in Lines) yield return line;` passes.
 
 **The messages**, both PTL001, name the way out: ``The return of method `Title` expects a
-localized value, or `Origin = true` on its mark`` and ``The getter of property
-`ViewModel.Title` expects a localized value, or `Origin = true` on its mark``. The report
-of a constant alone goes: a constant is one more value that is not localized.
+localized value, or a mark that says `Origin = true` `` and ``The getter of property
+`ViewModel.Title` expects a localized value, or a mark that says `Origin = true` ``. The
+report of a constant alone goes: a constant is one more value that is not localized.
 
-**What an upgrade sees.** A project that takes this analyzer gets PTL001 at each plainly
-marked method and getter that makes its own text, until it says `Origin = true` there or
-returns something localized. They are warnings, and both readmes and the attribute's
-documentation describe the two marks. Nothing is reported for a referenced assembly's
-members: returns are checked in the source being compiled, so an app on a Core built
-before this sees none of Core's.
+**What an upgrade sees.** An app takes the analyzer through Core's pin, so these arrive
+with an `api/` update and not with a choice of analyzer. On its first build after it, a
+project sees PTL001 at each plainly marked method, getter and `out` that makes its own
+text, until it says `Origin = true` there or returns something localized; at each
+unmarked override or implementation of a marked member that returns raw text; and, from
+the same release, at the places PTL001 newly looks (*Where it looks*). They are warnings.
+Both readmes and the attribute's documentation describe the two marks. A project that
+compiles its own copy of the attribute adds `Origin` to it before it can write the mark:
+the rule reads the named value by its name. Nothing is reported for a referenced
+assembly's members: returns are checked in the source being compiled, so an app on a Core
+built before this sees none of Core's.
 
 **The repo's own origins.** Core, Wordsmith and LocalizedSample pin the published package,
 whose attribute has no `Origin` until this is released, so their marks are written in the
 commit that moves the pins (*Release tracking and the package*, step 2). Building each
-against the working tree's analyzer finds them first. Run over the repo, the check of
-methods reports twelve returns, every one an origin: Core's lookups and renderers
-(`GetValue`, `TryGetValue`, `RenderText`, `RenderKey`, `RenderCount`, `ConvertValue`,
-`Describe`, and the `Filled` that `Format` and `FormatByName` return) and Wordsmith's
-`BrowseFilter`. Getters were not in that run. LocalizedSample's two stand-ins, a method
-and a getter that return literals, become origins, which keeps the sample at one PTL001 on
-purpose.
+against the working tree's analyzer finds them first. Run over the repo with the reading
+as it stands, the check reports ten returns in nine methods and three in two getters:
+
+- `Describe`, both `RenderText`, `RenderKey` and `RenderCount` return a renderer's
+  `ToString()`: origins.
+- `Format` and `FormatByName` return `Filled(…)`: `Filled` is marked the origin, and the
+  two stay plain.
+- `ConvertValue`'s two `#…#` returns and `EchoWords`' indexer, which returns one: a
+  helper that makes the marker is the origin (*One or the other*).
+- `LazyWords.Value` returns its backing field: the field is marked, and its `??=` fill is
+  then checked.
+- Wordsmith's `BrowseFilter` returns a join of labels: an origin.
+
+`TryGetValue` and `GetValue` return a local a marked `out` fills, and pass. What the
+reading through overrides and implementations adds is not in that run. LocalizedSample's
+two stand-ins, a method and a getter that return literals, become origins, which keeps the
+sample at one PTL001 on purpose.
 
 **Tests.** `LocalizedOriginTests`: a plain method flags a literal, a `const`, an
-interpolation, a concatenation, an unmarked call and the raw arm of a `?:`, and passes a
-marked call, a marked member, `""` and a traced local; an origin passes every one of them,
-and a call to it counts as localized; a plain getter and an origin getter the same, an
-assignment to an origin property still flagged; `field` and `value` pass inside a marked
-property's accessors; `Origin` on a parameter or a field changes nothing; a `yield return`
-is checked; an override answers to its own mark. The test of a constant alone goes, and
-the tests whose stand-ins return literals mark them origins.
+interpolation, a concatenation, a `string.Format`, an unmarked call and the raw arm of a
+`?:`, and passes a marked call, a marked member, `""` and a traced local; an origin passes
+every one of them, and a call to it counts as localized; a plain getter and an origin
+getter the same, an assignment to an origin property still flagged; an `async` method's
+return and a `yield return` are checked, a `Task<string>` made by hand and a query are
+not; an unmarked implementation and an unmarked override answer to the member's mark,
+plain and origin, a mark of their own first, and a read of one counts as localized;
+`field` and `value` pass inside a marked property's accessors, and a raw assignment to
+`field` is flagged; a marked `out` is checked where it is assigned and where it is handed
+on, an origin one in neither; `??=` to a marked target is checked, and a lazy getter's
+passes; a `foreach` variable over a marked array is localized; `Origin` on a value
+parameter or a field changes nothing. The test of a constant alone goes, and the tests
+whose stand-ins return literals mark them origins.
 
 ## Faster prefix and marker lookups
 
