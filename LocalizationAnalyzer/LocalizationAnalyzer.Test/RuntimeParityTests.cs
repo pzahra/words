@@ -135,6 +135,24 @@ value=the file ends in the middle of this_";
             Assert.IsFalse(keys.Contains("") || keys.Contains("bad name") || keys.Contains("bad name.child") || keys.Contains("lang.c#"));
         }
 
+        //a compilation reads keys and forms alone, and a rule the values: the two passes agree
+        [TestMethod]
+        public void AReadForKeysAlone_FindsTheKeysAndFormsOfAFullRead_AndKeepsNoValue()
+        {
+            var keys = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+            var forms = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+            WordsIniReader.Read(Corpus, keys, forms);
+
+            var keysAlone = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+            var formsAlone = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+            ImmutableArray<WordsIniValue> values = WordsIniReader.Read(Corpus, keysAlone, formsAlone, withValues: false);
+
+            Assert.AreEqual(0, values.Length);
+            CollectionAssert.AreEquivalent(keys.ToList(), keysAlone.ToList());
+            CollectionAssert.AreEquivalent(forms.ToList(), formsAlone.ToList());
+            Assert.IsTrue(WordsIniReader.Read(Corpus, null, null).Length > 8);
+        }
+
         [TestMethod]
         [DataRow("Hi {0}, {>name} has {$unit}{Count#file}")]
         [DataRow("{{0} and {{>app} and } alone {{0#word}")]

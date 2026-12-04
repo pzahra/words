@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -200,9 +203,13 @@ namespace LocalizationAnalyzer
 
             context.RegisterCompilationStartAction(start =>
             {
-                // PTL004 is off until asked for, and its headers are read for no one else
-                var conventions = UppercaseKeyDiagnostic.GetEffectiveSeverity(start.Compilation.Options) != ReportDiagnostic.Suppress;
-                var words = WordsIniReader.Load(start.Options.AdditionalFiles, start.CancellationToken, conventions);
+                // a compilation keeps the keys and the forms; what a rule reports in a file it reads
+                // there, in its own action, and only while the rule is on: the action runs
+                // whether it is or not, since the rules share an analyzer
+                var options = start.Compilation.Options;
+                var references = UnknownReferenceDiagnostic.GetEffectiveSeverity(options) != ReportDiagnostic.Suppress;
+                var conventions = UppercaseKeyDiagnostic.GetEffectiveSeverity(options) != ReportDiagnostic.Suppress;
+                var words = WordsIniReader.Load(start.Options.AdditionalFiles, start.CancellationToken);
                 var keys = words.Keys;
                 if (keys.Count == 0)
                 {
@@ -234,11 +241,14 @@ namespace LocalizationAnalyzer
                 // a local function's and a lambda's own attributes and defaults, which no
                 // operation action is handed
                 start.RegisterSyntaxNodeAction(c => AnalyzeSignature(c, keys), LocalSignature.Kinds);
-                start.RegisterAdditionalFileAction(c => AnalyzeIni(c, words));
+                if (references)
+                {
+                    start.RegisterAdditionalFileAction(c => AnalyzeIni(c, words));
+                }
                 if (conventions)
                 {
                     var siblings = WordsKeyConventions.Siblings(keys);
-                    start.RegisterAdditionalFileAction(c => AnalyzeNames(c, words, siblings));
+                    start.RegisterAdditionalFileAction(c => AnalyzeNames(c, siblings));
                 }
             });
         }
@@ -250,14 +260,17 @@ namespace LocalizationAnalyzer
         /// </summary>
         private static void AnalyzeIni(AdditionalFileAnalysisContext context, WordsIniSet words)
         {
-            var file = FileOf(words, context.AdditionalFile);
-            var source = file is null ? null : context.AdditionalFile.GetText(context.CancellationToken);
+            var source = WordsIniReader.IsWordsFile(context.AdditionalFile.Path)
+                ? context.AdditionalFile.GetText(context.CancellationToken)
+                : null;
             if (source is null)
             {
                 return;
             }
 
-            foreach (var value in file.Values)
+            // the file's values, with each character's place: read here and let go when the action ends
+            var values = WordsIniReader.Read(source.ToString(), null, null, cancellationToken: context.CancellationToken);
+            foreach (var value in values)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
                 foreach (var reference in WordsIniTemplate.References(value.Text))
@@ -267,11 +280,6 @@ namespace LocalizationAnalyzer
                     if (problem != null)
                     {
                         var span = value.SpanOf(reference.Start, reference.Length);
-                        // words read from another text than this one name no place in it
-                        if (span.End > source.Length)
-                        {
-                            return;
-                        }
                         var location = Location.Create(context.AdditionalFile.Path, span, source.Lines.GetLinePositionSpan(span));
                         context.ReportDiagnostic(Diagnostic.Create(problem, location, target));
                     }
@@ -280,35 +288,15 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>
-        /// The file's own entry, or the first of its path when the host hands over another
-        /// object for the same file.
-        /// </summary>
-        private static WordsIniFile FileOf(WordsIniSet words, AdditionalText handed)
-        {
-            WordsIniFile file = null;
-            foreach (var candidate in words.Files)
-            {
-                if (ReferenceEquals(candidate.File, handed))
-                {
-                    return candidate;
-                }
-                if (file is null && candidate.File.Path == handed.Path)
-                {
-                    file = candidate;
-                }
-            }
-            return file;
-        }
-
-        /// <summary>
         /// PTL004, a declared key's name: each convention the file keeps, reported at the header
         /// that writes the segment that breaks it. A section of an <c>.editorconfig</c> that
         /// matches the file may say which conventions those are.
         /// </summary>
-        private static void AnalyzeNames(AdditionalFileAnalysisContext context, WordsIniSet words, Dictionary<string, SortedSet<string>> siblings)
+        private static void AnalyzeNames(AdditionalFileAnalysisContext context, Dictionary<string, SortedSet<string>> siblings)
         {
-            var file = FileOf(words, context.AdditionalFile);
-            var source = file is null ? null : context.AdditionalFile.GetText(context.CancellationToken);
+            var source = WordsIniReader.IsWordsFile(context.AdditionalFile.Path)
+                ? context.AdditionalFile.GetText(context.CancellationToken)
+                : null;
             if (source is null)
             {
                 return;
@@ -321,14 +309,11 @@ namespace LocalizationAnalyzer
                 return;
             }
 
-            foreach (var problem in WordsKeyConventions.Problems(file.Headers, siblings, conventions))
+            var headers = new List<WordsIniHeader>();
+            WordsIniReader.Read(source.ToString(), null, null, headers, withValues: false, cancellationToken: context.CancellationToken);
+            foreach (var problem in WordsKeyConventions.Problems(headers, siblings, conventions))
             {
                 var span = problem.Header.Name;
-                // a header read from another text than this one names no place in it
-                if (span.End > source.Length)
-                {
-                    return;
-                }
                 var location = Location.Create(context.AdditionalFile.Path, span, source.Lines.GetLinePositionSpan(span));
                 var key = problem.Header.Key;
                 switch (problem.Convention)
@@ -706,17 +691,62 @@ namespace LocalizationAnalyzer
             }
         }
 
-        private static bool AnyKeyStartsWith(ImmutableHashSet<string> keys, string prefix)
+        // a compilation's keys in ordinal order, sorted when the first built key asks
+        private static readonly ConditionalWeakTable<ImmutableHashSet<string>, string[]> SortedKeys
+            = new ConditionalWeakTable<ImmutableHashSet<string>, string[]>();
+        private static readonly ConditionalWeakTable<ImmutableHashSet<string>, string[]>.CreateValueCallback SortKeys = keys =>
         {
+            var sorted = new string[keys.Count];
+            var next = 0;
             foreach (var key in keys)
             {
-                if (key.StartsWith(prefix, StringComparison.Ordinal))
+                sorted[next++] = key;
+            }
+            Array.Sort(sorted, StringComparer.Ordinal);
+            return sorted;
+        };
+
+        /// <summary>
+        /// Whether any key starts with <paramref name="prefix"/>. In ordinal order the keys that
+        /// do stand together, from the first key that is not before the prefix: so that one
+        /// starts with it, or none does.
+        /// </summary>
+        internal static bool AnyKeyStartsWith(ImmutableHashSet<string> keys, string prefix)
+        {
+            var sorted = SortedKeys.GetValue(keys, SortKeys);
+            int low = 0, high = sorted.Length;
+            while (low < high)
+            {
+                var middle = low + (high - low) / 2;
+                if (string.CompareOrdinal(sorted[middle], prefix) < 0)
                 {
-                    return true;
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
                 }
             }
-            return false;
+            return low < sorted.Length && sorted[low].StartsWith(prefix, StringComparison.Ordinal);
         }
+
+        /// <summary>
+        /// A member's answer to "is it marked", found once: with no receiver, and for each type
+        /// it is asked on behalf of, since a member may implement a marked interface's for a
+        /// type that inherits it.
+        /// </summary>
+        private sealed class MarkAnswers
+        {
+            /// <summary>0 while not found, 1 marked, 2 not.</summary>
+            public int Own;
+            public ConcurrentDictionary<ITypeSymbol, bool> ByReceiver;
+        }
+
+        // The table holds its symbols weakly and their answers beside them, so it keeps no
+        // compilation alive, which is what RS1008 guards against
+#pragma warning disable RS1008
+        private static readonly ConditionalWeakTable<ISymbol, MarkAnswers> KeyMarks = new ConditionalWeakTable<ISymbol, MarkAnswers>();
+#pragma warning restore RS1008
 
         /// <summary>
         /// Whether <paramref name="symbol"/> (a parameter, property or field) is marked <c>[WordsKey]</c>,
@@ -724,6 +754,48 @@ namespace LocalizationAnalyzer
         /// class's indexer that implements <c>IWords</c>' is marked as that one is.
         /// </summary>
         private static bool HasWordsKeyAttribute(ISymbol symbol, ITypeSymbol receiver = null)
+        {
+            INamedTypeSymbol declaring;
+            switch (symbol)
+            {
+                case IParameterSymbol parameter:
+                    declaring = parameter.ContainingSymbol?.ContainingType;
+                    break;
+                case IPropertySymbol property:
+                    declaring = property.ContainingType;
+                    break;
+                default:
+                    // a field is marked by its own attribute only
+                    return HasOwnWordsKeyAttribute(symbol);
+            }
+
+            // List<string>.Add is List<T>.Add to its marks, and one entry in the table
+            var answers = KeyMarks.GetOrCreateValue(symbol.OriginalDefinition);
+            // the receiver adds to the answer only where it is another type than the member's own
+            if (!(receiver is INamedTypeSymbol asked) || SymbolEqualityComparer.Default.Equals(asked, declaring))
+            {
+                var known = Volatile.Read(ref answers.Own);
+                if (known == 0)
+                {
+                    known = FindWordsKeyAttribute(symbol, null) ? 1 : 2;
+                    Volatile.Write(ref answers.Own, known);
+                }
+                return known == 1;
+            }
+
+            var byReceiver = LazyInitializer.EnsureInitialized(
+                ref answers.ByReceiver,
+                () => new ConcurrentDictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default));
+            if (!byReceiver.TryGetValue(asked, out var marked))
+            {
+                marked = FindWordsKeyAttribute(symbol, receiver);
+                byReceiver[asked] = marked;
+            }
+            return marked;
+        }
+
+        /// <summary>The walk <see cref="HasWordsKeyAttribute"/> keeps the answer of.</summary>
+        private static bool FindWordsKeyAttribute(ISymbol symbol, ITypeSymbol receiver)
         {
             if (HasOwnWordsKeyAttribute(symbol))
             {

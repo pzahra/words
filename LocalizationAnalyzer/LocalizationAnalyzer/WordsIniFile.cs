@@ -10,45 +10,25 @@ using Microsoft.CodeAnalysis.Text;
 namespace LocalizationAnalyzer
 {
     /// <summary>
-    /// What the <c>*words.ini</c> files of a compilation declare: the keys their headers name, the
-    /// plural forms any language writes, and, file by file, the values a runtime renders.
+    /// What the <c>*words.ini</c> files of a compilation declare: the keys their headers name and
+    /// the plural forms any language writes. That is all a compilation keeps of them: a file's
+    /// values and its headers' places are read by the rule that reports in the file, in its own
+    /// action, and let go with it.
     /// </summary>
     internal sealed class WordsIniSet
     {
         /// <summary>No file, or none that declares a key.</summary>
-        public static readonly WordsIniSet Empty = new WordsIniSet(
-            ImmutableHashSet<string>.Empty, ImmutableHashSet<string>.Empty, ImmutableArray<WordsIniFile>.Empty);
+        public static readonly WordsIniSet Empty = new WordsIniSet(ImmutableHashSet<string>.Empty, ImmutableHashSet<string>.Empty);
 
         /// <summary>Each header whose resolved name is a key name.</summary>
         public ImmutableHashSet<string> Keys { get; }
         /// <summary>Each form some language writes for a key, as the runtime's entry: <c>word#few</c>.</summary>
         public ImmutableHashSet<string> Forms { get; }
-        /// <summary>The files, each with the values it holds.</summary>
-        public ImmutableArray<WordsIniFile> Files { get; }
 
-        public WordsIniSet(ImmutableHashSet<string> keys, ImmutableHashSet<string> forms, ImmutableArray<WordsIniFile> files)
+        public WordsIniSet(ImmutableHashSet<string> keys, ImmutableHashSet<string> forms)
         {
             Keys = keys;
             Forms = forms;
-            Files = files;
-        }
-    }
-
-    /// <summary>
-    /// One <c>*words.ini</c>: the values in it that a runtime renders, in the order written,
-    /// and, where PTL004 asks for them, the headers that declare its keys.
-    /// </summary>
-    internal sealed class WordsIniFile
-    {
-        public AdditionalText File { get; }
-        public ImmutableArray<WordsIniValue> Values { get; }
-        public ImmutableArray<WordsIniHeader> Headers { get; }
-
-        public WordsIniFile(AdditionalText file, ImmutableArray<WordsIniValue> values, ImmutableArray<WordsIniHeader> headers)
-        {
-            File = file;
-            Values = values;
-            Headers = headers;
         }
     }
 
@@ -132,11 +112,10 @@ namespace LocalizationAnalyzer
             => path != null && WordsFileName.IsMatch(path.Substring(path.LastIndexOfAny(Separators) + 1));
 
         /// <summary>Reads every AdditionalFile that <see cref="IsWordsFile"/> names.</summary>
-        public static WordsIniSet Load(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken, bool withHeaders = false)
+        public static WordsIniSet Load(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken)
         {
             ImmutableHashSet<string>.Builder keys = null;
             ImmutableHashSet<string>.Builder forms = null;
-            ImmutableArray<WordsIniFile>.Builder files = null;
 
             foreach (var file in additionalFiles)
             {
@@ -153,17 +132,11 @@ namespace LocalizationAnalyzer
                 {
                     keys = ImmutableHashSet.CreateBuilder(StringComparer.Ordinal);
                     forms = ImmutableHashSet.CreateBuilder(StringComparer.Ordinal);
-                    files = ImmutableArray.CreateBuilder<WordsIniFile>();
                 }
-                var headers = withHeaders ? new List<WordsIniHeader>() : null;
-                var values = Read(text.ToString(), keys, forms, headers);
-                files.Add(new WordsIniFile(
-                    file,
-                    values,
-                    headers is null ? ImmutableArray<WordsIniHeader>.Empty : headers.ToImmutableArray()));
+                Read(text.ToString(), keys, forms, withValues: false, cancellationToken: cancellationToken);
             }
 
-            return keys is null ? WordsIniSet.Empty : new WordsIniSet(keys.ToImmutable(), forms.ToImmutable(), files.ToImmutable());
+            return keys is null ? WordsIniSet.Empty : new WordsIniSet(keys.ToImmutable(), forms.ToImmutable());
         }
 
         /// <summary>
@@ -180,7 +153,9 @@ namespace LocalizationAnalyzer
                 string text,
                 ImmutableHashSet<string>.Builder keys,
                 ImmutableHashSet<string>.Builder forms,
-                List<WordsIniHeader> headers = null)
+                List<WordsIniHeader> headers = null,
+                bool withValues = true,
+                CancellationToken cancellationToken = default)
         {
             var values = new List<WordsIniValue>();
             // where each field's words stand in values: its key, language and form
@@ -198,6 +173,7 @@ namespace LocalizationAnalyzer
 
             for (int start = 0, next; start < text.Length; start = next)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var end = text.IndexOfAny(LineBreaks, start);
                 if (end < 0)
                 {
@@ -242,7 +218,7 @@ namespace LocalizationAnalyzer
                     isKey = WordsIniKeys.IsKeyName(currentKey);
                     if (isKey)
                     {
-                        keys.Add(currentKey);
+                        keys?.Add(currentKey);
                         if (headers != null)
                         {
                             headers.Add(new WordsIniHeader(
@@ -268,10 +244,10 @@ namespace LocalizationAnalyzer
                     && (form.Length == 0 || IsForm(form));
                 if (rendered && form.Length > 0)
                 {
-                    forms.Add(currentKey + form);
+                    forms?.Add(currentKey + form);
                 }
                 // a constant's words are text, never looked into
-                if (rendered && !currentKey.StartsWith("$", StringComparison.Ordinal))
+                if (withValues && rendered && !currentKey.StartsWith("$", StringComparison.Ordinal))
                 {
                     words = new StringBuilder();
                     offsets = new List<int>();

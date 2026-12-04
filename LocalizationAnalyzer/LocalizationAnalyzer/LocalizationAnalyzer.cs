@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -1178,10 +1179,46 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>
+        /// What a scope does to the locals in it, gathered in one walk: what is assigned to each,
+        /// what fills an array or a collection it holds, and what <c>out</c> arguments fill it.
+        /// With them, each local's verdict once it is reached.
+        /// </summary>
+        private sealed class ScopeFacts
+        {
+            public readonly Dictionary<ISymbol, LocalFacts> Locals = new Dictionary<ISymbol, LocalFacts>(SymbolEqualityComparer.Default);
+            public readonly ConcurrentDictionary<ISymbol, bool> Verdicts = new ConcurrentDictionary<ISymbol, bool>(SymbolEqualityComparer.Default);
+
+            public LocalFacts Of(ISymbol local)
+            {
+                if (!Locals.TryGetValue(local, out var facts))
+                {
+                    Locals.Add(local, facts = new LocalFacts());
+                }
+                return facts;
+            }
+        }
+
+        private sealed class LocalFacts
+        {
+            public readonly List<ExpressionSyntax> Sources = new List<ExpressionSyntax>();
+            /// <summary>An <c>out</c> argument whose parameter is marked fills the local.</summary>
+            public bool Filled;
+            /// <summary>One whose parameter is not marked does.</summary>
+            public bool FilledRaw;
+        }
+
+        // A scope's facts, found at the first local traced in it. The table holds the scope's
+        // node weakly and the facts beside it, so it keeps no compilation alive
+#pragma warning disable RS1008
+        private static readonly ConditionalWeakTable<SyntaxNode, ScopeFacts> Scopes = new ConditionalWeakTable<SyntaxNode, ScopeFacts>();
+#pragma warning restore RS1008
+
+        /// <summary>
         /// A local variable is a localization error unless <em>every</em> value flowing into it is
-        /// localized. Gathers the declarator initializer plus every simple assignment to the local in its
-        /// enclosing block; any non-localized source (or none found) makes it an error. Handles the common
-        /// intermediary case; branches and loops are treated conservatively.
+        /// localized: its initializer, what a <c>foreach</c> or a pattern gives it, every
+        /// assignment to it in its scope, and the parameter of every <c>out</c> argument that
+        /// fills it. Any non-localized source, or none found, makes it an error. Its scope is
+        /// walked once and its verdict kept, so a local used a thousand times is traced once.
         /// </summary>
         private static bool LocalIsLocalizationError(
                 SemanticModel semanticModel,
@@ -1191,6 +1228,45 @@ namespace LocalizationAnalyzer
         {
             if (visited.Verdicts.TryGetValue(local, out var judged))
             {
+                return judged;
+            }
+
+            SyntaxNode scope = null;
+            var sources = new List<ExpressionSyntax>();
+            foreach (var reference in local.DeclaringSyntaxReferences)
+            {
+                var declared = reference.GetSyntax(cancellationToken);
+                if (declared is VariableDeclaratorSyntax declarator && declarator.Initializer != null)
+                {
+                    sources.Add(declarator.Initializer.Value);
+                }
+                // a foreach variable is one of its collection's texts
+                if (declared is ForEachStatementSyntax each)
+                {
+                    sources.Add(each.Expression);
+                }
+                // a pattern's variable is the value matched, where the pattern is the whole match
+                if (declared is SingleVariableDesignationSyntax designation && designation.Parent is PatternSyntax pattern)
+                {
+                    if (pattern.Parent is IsPatternExpressionSyntax match)
+                    {
+                        sources.Add(match.Expression);
+                    }
+                    else if (pattern.Parent is SwitchExpressionArmSyntax arm && arm.Parent is SwitchExpressionSyntax choice)
+                    {
+                        sources.Add(choice.GoverningExpression);
+                    }
+                }
+                if (scope is null)
+                {
+                    scope = ScopeOf(declared);
+                }
+            }
+
+            var facts = scope is null ? null : FactsOf(scope, semanticModel, cancellationToken);
+            if (facts != null && facts.Verdicts.TryGetValue(local, out judged))
+            {
+                visited.Verdicts[local] = judged;
                 return judged;
             }
             // Already being judged further up the stack (e.g. `a = a`): don't recurse into it again.
@@ -1204,7 +1280,14 @@ namespace LocalizationAnalyzer
             var raw = false;
             try
             {
-                var sources = GetLocalValueExpressions(local, semanticModel, cancellationToken, out var filled, out var filledRaw);
+                var filled = false;
+                var filledRaw = false;
+                if (facts != null && facts.Locals.TryGetValue(local, out var filling))
+                {
+                    sources.AddRange(filling.Sources);
+                    filled = filling.Filled;
+                    filledRaw = filling.FilledRaw;
+                }
                 if (filledRaw || sources.Count == 0 && !filled)
                 {
                     // Filled by an unmarked out parameter, or no visible initializer, assignment or out
@@ -1230,122 +1313,94 @@ namespace LocalizationAnalyzer
                 if (raw || cuts == visited.Cuts)
                 {
                     visited.Verdicts[local] = raw;
+                    if (facts != null)
+                    {
+                        facts.Verdicts[local] = raw;
+                    }
                 }
             }
         }
 
         /// <summary>
-        /// The declarator initializer and every simple-assignment right-hand side for the local,
-        /// and whether an <c>out</c> argument fills it: <paramref name="filled"/> by a marked
-        /// parameter, which hands it localized text as a marked return does,
-        /// <paramref name="filledRaw"/> by one that is not.
+        /// The facts of a scope, gathered at its first asking: one walk of its nodes, and the
+        /// semantic model asked only where a name stands, since nothing else can be a local.
         /// </summary>
-        private static List<ExpressionSyntax> GetLocalValueExpressions(
-                ILocalSymbol local,
-                SemanticModel semanticModel,
-                CancellationToken cancellationToken,
-                out bool filled,
-                out bool filledRaw)
+        private static ScopeFacts FactsOf(SyntaxNode scope, SemanticModel semanticModel, CancellationToken cancellationToken)
         {
-            var results = new List<ExpressionSyntax>();
-            filled = filledRaw = false;
-            SyntaxNode scope = null;
-
-            foreach (var reference in local.DeclaringSyntaxReferences)
+            if (Scopes.TryGetValue(scope, out var known))
             {
-                var declared = reference.GetSyntax(cancellationToken);
-                if (declared is VariableDeclaratorSyntax declarator && declarator.Initializer != null)
-                {
-                    results.Add(declarator.Initializer.Value);
-                }
-                // a foreach variable is one of its collection's texts
-                if (declared is ForEachStatementSyntax each)
-                {
-                    results.Add(each.Expression);
-                }
-                // a pattern's variable is the value matched, where the pattern is the whole match
-                if (declared is SingleVariableDesignationSyntax designation && designation.Parent is PatternSyntax pattern)
-                {
-                    if (pattern.Parent is IsPatternExpressionSyntax match)
-                    {
-                        results.Add(match.Expression);
-                    }
-                    else if (pattern.Parent is SwitchExpressionArmSyntax arm && arm.Parent is SwitchExpressionSyntax choice)
-                    {
-                        results.Add(choice.GoverningExpression);
-                    }
-                }
-                if (scope is null)
-                {
-                    scope = ScopeOf(declared);
-                }
+                return known;
             }
 
-            if (scope != null)
+            var facts = new ScopeFacts();
+            // the top-level statements are one scope, and the types under them none of it
+            var nodes = scope is CompilationUnitSyntax unit
+                ? unit.Members.OfType<GlobalStatementSyntax>().SelectMany(statement => statement.DescendantNodes())
+                : scope.DescendantNodes();
+            foreach (var node in nodes)
             {
-                // the top-level statements are one scope, and the types under them none of it
-                var nodes = scope is CompilationUnitSyntax unit
-                    ? unit.Members.OfType<GlobalStatementSyntax>().SelectMany(statement => statement.DescendantNodes())
-                    : scope.DescendantNodes();
-                foreach (var node in nodes)
+                switch (node)
                 {
-                    switch (node)
-                    {
-                        case AssignmentExpressionSyntax assignment
-                                when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-                                || assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-                                || assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
+                    case AssignmentExpressionSyntax assignment
+                            when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+                            || assignment.IsKind(SyntaxKind.AddAssignmentExpression)
+                            || assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
+                        {
+                            // lines[0] = text fills the array the local holds
+                            var assigned = assignment.Left is ElementAccessExpressionSyntax slot ? slot.Expression : assignment.Left;
+                            if (assigned is IdentifierNameSyntax
+                                    && semanticModel.GetSymbolInfo(assigned, cancellationToken).Symbol is ILocalSymbol target)
                             {
-                                // lines[0] = text fills the array the local holds
-                                var assigned = assignment.Left is ElementAccessExpressionSyntax slot ? slot.Expression : assignment.Left;
-                                var target = semanticModel.GetSymbolInfo(assigned, cancellationToken).Symbol;
-                                if (target != null && SymbolEqualityComparer.Default.Equals(target, local))
+                                facts.Of(target).Sources.Add(assignment.Right);
+                            }
+                            break;
+                        }
+                    // and list.Add(text) the collection
+                    case InvocationExpressionSyntax adding
+                            when adding.ArgumentList.Arguments.Count == 1
+                            && adding.Expression is MemberAccessExpressionSyntax added
+                            && added.Name.Identifier.ValueText == "Add"
+                            && added.Expression is IdentifierNameSyntax:
+                        {
+                            if (semanticModel.GetSymbolInfo(added.Expression, cancellationToken).Symbol is ILocalSymbol target)
+                            {
+                                facts.Of(target).Sources.Add(adding.ArgumentList.Arguments[0].Expression);
+                            }
+                            break;
+                        }
+                    case ArgumentSyntax argument when argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword):
+                        {
+                            ISymbol target = null;
+                            if (argument.Expression is DeclarationExpressionSyntax declaration)
+                            {
+                                if (declaration.Designation is SingleVariableDesignationSyntax single)
                                 {
-                                    results.Add(assignment.Right);
+                                    target = semanticModel.GetDeclaredSymbol(single, cancellationToken);
                                 }
+                            }
+                            else if (argument.Expression is IdentifierNameSyntax)
+                            {
+                                target = semanticModel.GetSymbolInfo(argument.Expression, cancellationToken).Symbol;
+                            }
+                            if (!(target is ILocalSymbol))
+                            {
                                 break;
                             }
-                        // and list.Add(text) the collection
-                        case InvocationExpressionSyntax adding
-                                when adding.ArgumentList.Arguments.Count == 1
-                                && adding.Expression is MemberAccessExpressionSyntax added
-                                && added.Name.Identifier.ValueText == "Add":
+                            if (semanticModel.GetOperation(argument, cancellationToken) is IArgumentOperation bound
+                                    && bound.Parameter != null
+                                    && SymbolIsLocalized(bound.Parameter))
                             {
-                                var target = semanticModel.GetSymbolInfo(added.Expression, cancellationToken).Symbol;
-                                if (target != null && SymbolEqualityComparer.Default.Equals(target, local))
-                                {
-                                    results.Add(adding.ArgumentList.Arguments[0].Expression);
-                                }
-                                break;
+                                facts.Of(target).Filled = true;
                             }
-                        case ArgumentSyntax argument when argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword):
+                            else
                             {
-                                var target = argument.Expression is DeclarationExpressionSyntax declaration
-                                    ? declaration.Designation is SingleVariableDesignationSyntax single
-                                        ? semanticModel.GetDeclaredSymbol(single, cancellationToken)
-                                        : null
-                                    : semanticModel.GetSymbolInfo(argument.Expression, cancellationToken).Symbol;
-                                if (target is null || !SymbolEqualityComparer.Default.Equals(target, local))
-                                {
-                                    break;
-                                }
-                                if (semanticModel.GetOperation(argument, cancellationToken) is IArgumentOperation bound
-                                        && bound.Parameter != null
-                                        && SymbolIsLocalized(bound.Parameter))
-                                {
-                                    filled = true;
-                                }
-                                else
-                                {
-                                    filledRaw = true;
-                                }
-                                break;
+                                facts.Of(target).FilledRaw = true;
                             }
-                    }
+                            break;
+                        }
                 }
             }
-
-            return results;
+            return Scopes.GetValue(scope, _ => facts);
         }
 
         /// <summary>
