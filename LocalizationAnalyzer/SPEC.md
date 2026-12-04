@@ -654,6 +654,83 @@ the middle of is checked, after `_`, after `\` and after `\` with a line break; 
 value a later line replaces is not, in the default, a language and a form, case aside,
 and under the key's header written again.
 
+## PTL004: a key's name by convention
+
+*Planned, not built.*
+
+The grammar lets a key be named many ways the runtime reads without complaint and a
+person reads with one: `Main.Title`, `no_spell_checker`, `café.titre`, a name six
+segments deep. PTL004 ("Words key name breaks a convention", category
+`PatTech.Localization`, a warning) reports a declared key whose full name breaks one of a
+few conventions. None is a rule of the runtime's, so PTL004 is off until a project asks
+for it.
+
+**Turning it on.** The rule is not enabled by default. A project that wants it says so by
+its ID, in a `.globalconfig`:
+
+```ini
+is_global = true
+dotnet_diagnostic.PTL004.severity = warning
+```
+
+A report in a words file has no source file, so no section of an `.editorconfig` speaks
+for it; the global file, `WarningsAsErrors` and `NoWarn` do. It is an ID of its own for
+the reason PTL003 is: a project takes or leaves it alone.
+
+**Where it reports.** In the words file, at the header that writes the name, on the name
+between its brackets. A name is judged whole, as the reader resolves it, a `[.child]`
+against its base; a segment is judged at the header that writes it, so a `[Main]` that
+breaks a convention is reported once and its `[.title]` is not reported for it again. A
+header whose name is no key name declares no key and is not looked at. A constant,
+`[$unit]`, follows the same conventions after its `$`.
+
+**The conventions.**
+
+- **Lowercase.** No segment has an uppercase letter. Keys are compared case and all, so
+  `Main.Title` beside a `main.title` in code is the commonest way to `#key#`, and one case
+  for every name leaves nothing to remember. This takes `noSpellChecker` with it.
+- **Hyphens join words.** A segment's words are joined by `-`, not by `_`:
+  `no-spell-checker`.
+- **Plain characters.** A segment is made of `a` to `z`, `0` to `9` and `-`. The grammar
+  takes any identifier character, and a name outside these is hard to type where code
+  names it and open to characters that look alike.
+- **No near-duplicates.** No two declared names differ only by case, or only by `-` and
+  `_`, in one file or across the compilation's files: `file.save-as` beside
+  `file.save_as` is one name written two ways. It is reported at the later of the two as
+  the files are handed over, names the earlier, and stands in place of the case or
+  underscore report that header would draw too. The same name declared twice is no
+  near-duplicate: a later file may write a key again.
+- **Five segments.** A name has at most five. A sixth says the tree probably needs
+  restructuring. It is reported at each header whose name runs past five, the `[.f]` that
+  takes `a.b.c.d.e` to six among them.
+
+A segment may start with a digit (`errors.404`), and a key may stand alone in one segment
+(`greeting`): neither is a convention here. Nor is a name's length.
+
+**The messages** say which convention and why: ``'Main.Title' has an uppercase letter;
+keys are compared case and all, and the convention is lowercase``, ``'file.save_as'
+joins words with '_'; the convention is '-'``, ``'café.titre' has a character outside
+a-z, 0-9 and '-'``, ``'file.save_as' differs from 'file.save-as' only by case or by '-'
+and '_'``, and ``'a.b.c.d.e.f' has 6 segments; a name deeper than 5 probably needs
+restructuring``.
+
+**What it leaves alone.** The names code hands to a `[WordsKey]`: PTL002 already says when
+one is not declared, and a declared one is judged where it is declared. A key's values,
+which PTL003 reads. The plugin and Wordsmith's own check of a new key's name, which could
+say the same and are not planned here.
+
+**Why.** Every key in this repo's eleven words files, 521 of them, already keeps all five,
+at one to four segments. The conventions are what the files do, written down so a file
+that drifts is told.
+
+**Tests.** `WordsKeyConventionTests`: each convention is reported at the header that
+writes the offending segment, on its name, and at no child of it; a relative header's
+full name is judged, the sixth segment it adds among them, five passing; a constant is
+judged after its `$`; a near-duplicate is reported once, at the later header, in one file
+and across two, in place of its case report, and the same name declared twice is not; a
+digit-led segment and a one-segment key pass; a header that is no key name is not looked
+at; nothing is reported until the rule is turned on; and the repo's own words files pass.
+
 ## Origins: where text becomes localized
 
 *Planned, not built.*
