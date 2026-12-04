@@ -359,5 +359,100 @@ public static class C
                 Unknown(3, "nope.property"),
                 Unknown(4, "nope.set"));
         }
+
+        //arms with no type of their own take the marked object's, and a cast may stand around
+        //them: each arm is still a key where it is a string
+        [TestMethod]
+        public async Task AnArmHandedToAMarkedObject_OrUnderACast_IsStillAKey()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public class Binding { }
+
+public static class C
+{
+    static void Obj([WordsKey] object key) { }
+    static void Use([WordsKey] string key) { }
+    [WordsKey] static object Either { get; set; }
+
+    static void M(bool flag, int n, Binding binding)
+    {
+        Obj(flag ? {|#0:""nope.mixed""|} : 42);
+        Obj(flag ? {|#1:""nope.binding""|} : binding);
+        Obj(n switch { 1 => {|#2:""nope.switched""|}, _ => binding });
+        Either = flag ? {|#3:""nope.assigned""|} : 1;
+        Use((string)(flag ? {|#4:""nope.cast""|} : ""material.metals""));
+        Obj(flag ? ""material.metals"" : binding);
+        Obj(flag ? binding : null);
+    }
+}
+",
+                Unknown(0, "nope.mixed"),
+                Unknown(1, "nope.binding"),
+                Unknown(2, "nope.switched"),
+                Unknown(3, "nope.assigned"),
+                Unknown(4, "nope.cast"));
+        }
+
+        [TestMethod]
+        public async Task AParenthesizedDefault_OnALocalFunctionAndALambda_IsChecked()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public static class C
+{
+    static void M()
+    {
+        void Local([WordsKey] string key = {|#0:(""nope.local"")|}) { }
+        var lambda = ([WordsKey] string key = {|#1:(""nope.lambda"")|}) => key;
+    }
+}
+",
+                Unknown(0, "nope.local"),
+                Unknown(1, "nope.lambda"));
+        }
+
+        //the property and every constructor parameter that names it are one member, whichever
+        //constructor carries the mark and wherever up the record's bases the property is
+        [TestMethod]
+        public async Task ARecordsMember_IsItsPropertyAndEveryParameterThatNamesIt()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }
+
+public record Two(string Key) { public Two([WordsKey] string Key, int n) : this(Key) { } }
+public record Base([WordsKey] string Key);
+public record Derived(string Key, int N) : Base(Key);
+public record Stat(int N)
+{
+    public static string Default { get; set; }
+    public Stat([WordsKey] string Default) : this(0) { }
+}
+
+public static class C
+{
+    static void M(Two two, Derived derived)
+    {
+        var a = new Two({|#0:""nope.two.plain""|});
+        var b = new Two({|#1:""nope.two.marked""|}, 1);
+        var c = two with { Key = {|#2:""nope.two.with""|} };
+        var d = new Derived({|#3:""nope.derived.created""|}, 1);
+        var e = derived with { Key = {|#4:""nope.derived.with""|} };
+        var f = new Stat({|#5:""nope.static.parameter""|});
+        Stat.Default = ""a static property is no part of the record's member"";
+    }
+}
+",
+                Unknown(0, "nope.two.plain"),
+                Unknown(1, "nope.two.marked"),
+                Unknown(2, "nope.two.with"),
+                Unknown(3, "nope.derived.created"),
+                Unknown(4, "nope.derived.with"),
+                Unknown(5, "nope.static.parameter"));
+        }
     }
 }

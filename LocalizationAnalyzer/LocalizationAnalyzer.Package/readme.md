@@ -35,8 +35,14 @@ lights up, not the whole statement. `null`, `default`, `""` and `string.Empty` g
 through untouched: no text at all isn't text you forgot to translate.
 
 An array is its elements, each one checked. And `[return: Localized]` is a promise
-taken at its word, with one exception: a method that makes it and then returns a
-constant string gets the warning too, since a literal was never anybody's translation.
+that is kept: what the method returns must be localized too, and so must what a
+marked property's getter returns. A member that makes its own text, a lookup or a
+renderer, says so and is taken at its word:
+
+``` csharp
+[return: Localized(Origin = true)]
+static string Missing(string key) => $"#{key}#";
+```
 
 The other side of the lookup is the key. Mark a parameter, property or field
 with `[WordsKey]` and every constant string handed to it must be a key some

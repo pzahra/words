@@ -18,7 +18,7 @@ namespace PatTech.Localization
         | System.AttributeTargets.Property
         | System.AttributeTargets.Field,
         AllowMultiple = false)]
-    public class LocalizedAttribute : System.Attribute { }
+    public class LocalizedAttribute : System.Attribute { public bool Origin { get; set; } }
 }
 
 public partial class T

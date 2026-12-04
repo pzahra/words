@@ -22,12 +22,12 @@ namespace PatTech.Localization
         | System.AttributeTargets.Property
         | System.AttributeTargets.Field,
         AllowMultiple = false)]
-    public class LocalizedAttribute : System.Attribute { }
+    public class LocalizedAttribute : System.Attribute { public bool Origin { get; set; } }
 }
 
 public static class Source
 {
-    [return: PatTech.Localization.Localized] public static string Text() => string.Concat(""built"", "" up"");
+    [return: PatTech.Localization.Localized(Origin = true)] public static string Text() => string.Concat(""built"", "" up"");
     public static string Raw() => string.Concat(""not"", "" marked"");
 }
 
@@ -248,6 +248,89 @@ public class C
 }
 ",
                 VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(0).WithArguments("text", "E"));
+        }
+
+        //await task.ConfigureAwait(false) is the task awaited, and a pattern's variable is the
+        //value it matched
+        [TestMethod]
+        public async Task AConfiguredAwait_AndAPatternsVariable_AreWhatTheyCarry()
+        {
+            await Verify(@"
+using System.Threading.Tasks;
+using PatTech.Localization;
+
+public class C
+{
+    [Localized] static string Marked { get; set; }
+    static string Unmarked { get; set; }
+    [return: Localized] static Task<string> GetAsync() => Task.FromResult(Source.Text());
+    static Task<string> RawAsync() => Task.FromResult(Source.Raw());
+
+    static async Task M()
+    {
+        Sink.Show(await GetAsync().ConfigureAwait(false));
+        if (Marked is { } text) Sink.Show(text);
+        if (Marked is string typed) Sink.Show(typed);
+        Sink.Show(Marked switch { { Length: > 0 } some => some, _ => """" });
+
+        Sink.Show(await {|#0:RawAsync().ConfigureAwait(false)|});
+        if (Unmarked is { } raw) Sink.Show({|#1:raw|});
+    }
+}
+",
+                Shown(0), Shown(1));
+        }
+
+        //an array or a collection a local holds is what it was made with and what fills it after
+        [TestMethod]
+        public async Task ALocalsArray_IsWhatItWasMadeWith_AndWhatFillsIt()
+        {
+            await Verify(@"
+using System.Collections.Generic;
+using PatTech.Localization;
+
+public class C
+{
+    static void Say([Localized] params string[] lines) { }
+    static void All([Localized] IEnumerable<string> lines) { }
+
+    static void M()
+    {
+        var filled = new string[2];
+        filled[0] = Source.Text();
+        filled[1] = Source.Text();
+        Say(filled);
+        var added = new List<string>();
+        added.Add(Source.Text());
+        All(added);
+
+        var lines = new string[2];
+        lines[0] = Source.Text();
+        lines[1] = ""Raw filled"";
+        Say({|#0:lines|});
+        var list = new List<string>();
+        list.Add(""Raw added"");
+        All({|#1:list|});
+    }
+}
+",
+                VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(0).WithArguments("lines", "Say"),
+                VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(1).WithArguments("lines", "All"));
+        }
+
+        //a local reached by two paths is judged once: judged again on each, thirty of these
+        //lines would take longer than the build they sit in
+        [TestMethod]
+        [Timeout(120000)]
+        public async Task ALocalReachedByTwoPaths_IsJudgedOnce()
+        {
+            var source = new System.Text.StringBuilder("public class C { static void M() { var x0 = Source.Text();\n");
+            for (var i = 1; i <= 30; i++)
+            {
+                source.Append("var x").Append(i).Append(" = x").Append(i - 1).Append(" ?? x").Append(i - 1).Append(";\n");
+            }
+            source.Append("Sink.Show(x30); } }\n");
+            await Verify(source.ToString());
         }
     }
 }

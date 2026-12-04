@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace LocalizationAnalyzer
@@ -119,7 +120,20 @@ namespace LocalizationAnalyzer
             = new DiagnosticDescriptor(
                     DiagnosticId,
                     Title,
-                    "The return of method `{0}` expects a localized value",
+                    "The return of method `{0}` expects a localized value, or a mark that says `Origin = true`",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: Description);
+        /// <summary>
+        /// Fires when the getter of a property marked <c>[Localized]</c>, and not
+        /// <c>Origin = true</c>, returns a non-localized expression.
+        /// </summary>
+        public static readonly DiagnosticDescriptor GetterDiagnostic
+            = new DiagnosticDescriptor(
+                    DiagnosticId,
+                    Title,
+                    "The getter of property `{0}` expects a localized value, or a mark that says `Origin = true`",
                     Category,
                     DiagnosticSeverity.Warning,
                     isEnabledByDefault: true,
@@ -137,7 +151,8 @@ namespace LocalizationAnalyzer
                     FieldAssignmentDiagnostic,
                     ConstructorParameterDiagnostic,
                     IndexerParameterDiagnostic,
-                    ReturnDiagnostic);
+                    ReturnDiagnostic,
+                    GetterDiagnostic);
 
         /// <summary>
         /// Registers the callbacks that drive the analysis, on the compiler's
@@ -171,7 +186,7 @@ namespace LocalizationAnalyzer
                     OperationKind.FieldInitializer,
                     OperationKind.PropertyInitializer,
                     OperationKind.ParameterInitializer);
-            context.RegisterOperationAction(AnalyzeReturn, OperationKind.Return);
+            context.RegisterOperationAction(AnalyzeReturn, OperationKind.Return, OperationKind.YieldReturn);
             // a local function's and a lambda's own attributes and defaults, which no operation
             // action is handed
             context.RegisterSyntaxNodeAction(AnalyzeSignature, LocalSignature.Kinds);
@@ -187,8 +202,22 @@ namespace LocalizationAnalyzer
             foreach (var argument in arguments)
             {
                 var parameter = argument.Parameter;
-                if (parameter is null
-                        || parameter.RefKind is RefKind.Out
+                if (parameter is null)
+                {
+                    continue;
+                }
+                // a method's own plainly marked out or ref, handed on, is filled by whoever takes
+                // it: an unmarked taker fills it with text nobody vouches for
+                if ((parameter.RefKind == RefKind.Out || parameter.RefKind == RefKind.Ref)
+                        && argument.Value is IParameterReferenceOperation handed
+                        && (handed.Parameter.RefKind == RefKind.Out || handed.Parameter.RefKind == RefKind.Ref)
+                        && HeldAsPlain(handed.Parameter)
+                        && MarkOf(parameter) == Mark.None)
+                {
+                    reporter.Report(DiagnosticFor(handed.Parameter, argument.Value.Syntax));
+                    continue;
+                }
+                if (parameter.RefKind is RefKind.Out
                         || argument.ArgumentKind == ArgumentKind.DefaultValue
                         || !SymbolIsLocalized(parameter))
                 {
@@ -196,6 +225,13 @@ namespace LocalizationAnalyzer
                 }
                 Report(reporter, argument.Value, node => DiagnosticFor(parameter, node));
             }
+        }
+
+        /// <summary>Whether a parameter's mark is checked: any mark but an <c>out</c>'s <c>Origin</c>, which alone it speaks for.</summary>
+        private static bool HeldAsPlain(IParameterSymbol parameter)
+        {
+            var mark = MarkOf(parameter);
+            return mark == Mark.Plain || mark == Mark.Origin && parameter.RefKind != RefKind.Out;
         }
 
         /// <summary>
@@ -234,6 +270,11 @@ namespace LocalizationAnalyzer
             ISymbol symbol;
             switch (target)
             {
+                // `field` in an accessor is the property's own text
+                case IFieldReferenceOperation backing
+                        when backing.Field.AssociatedSymbol is IPropertySymbol owner && MarkOf(backing.Field) == Mark.None:
+                    symbol = owner;
+                    break;
                 case IFieldReferenceOperation field:
                     symbol = field.Field;
                     break;
@@ -247,10 +288,12 @@ namespace LocalizationAnalyzer
                     return;
             }
 
-            if (SymbolIsLocalized(symbol))
+            // an origin's out parameter is where its text is made
+            if (symbol is IParameterSymbol filled ? !HeldAsPlain(filled) : MarkOf(symbol) == Mark.None)
             {
-                Report(reporter, value, node => DiagnosticFor(symbol, node));
+                return;
             }
+            Report(reporter, value, node => DiagnosticFor(symbol, node));
         }
 
         /// <summary>
@@ -289,7 +332,13 @@ namespace LocalizationAnalyzer
                 {
                     continue;
                 }
-                var value = context.SemanticModel.GetOperation(parameter.Default.Value, context.CancellationToken);
+                // the compiler has no operation for a parenthesized default as such
+                var written = parameter.Default.Value;
+                while (written is ParenthesizedExpressionSyntax parenthesized)
+                {
+                    written = parenthesized.Expression;
+                }
+                var value = context.SemanticModel.GetOperation(written, context.CancellationToken);
                 if (value != null)
                 {
                     Report(reporter, value, node => DiagnosticFor(symbol, node));
@@ -333,12 +382,11 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>
-        /// What a method marked <c>[return: Localized]</c> returns, in a <c>return</c> statement
-        /// or an expression body. Such a method is where text becomes localized as often as
-        /// where it is passed on (a renderer's <c>ToString()</c>, a join of labels), and its
-        /// mark is its word for that, so only what can be no translation is reported: a
-        /// constant string. The method is the lambda or local function the return sits in,
-        /// where it sits in one. A marked property's getter is taken at its word.
+        /// What a plainly marked member hands back: each <c>return</c>, expression body and
+        /// <c>yield return</c> of a method marked <c>[return: Localized]</c>, and of a marked
+        /// property's getter, must be localized as an argument must. A member marked
+        /// <c>Origin = true</c> makes its text and is not looked at. The method is the lambda or
+        /// local function the return sits in, where it sits in one.
         /// </summary>
         private static void AnalyzeReturn(OperationAnalysisContext context)
         {
@@ -362,19 +410,110 @@ namespace LocalizationAnalyzer
                     break;
                 }
             }
-
-            if (method is null || !MethodReturnsLocalized(method))
+            if (method is null)
             {
                 return;
             }
-            foreach (var node in Unlocalized(returned, context.CancellationToken))
+
+            Mark mark;
+            IPropertySymbol property = null;
+            if (method.MethodKind == MethodKind.PropertyGet && method.AssociatedSymbol is IPropertySymbol owner)
             {
-                var constant = returned.SemanticModel.GetConstantValue(node, context.CancellationToken);
-                if (constant.HasValue && constant.Value is string)
+                mark = OwnMark(method.GetReturnTypeAttributes());
+                if (mark == Mark.None)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(ReturnDiagnostic, node.GetLocation(), GetMethodName(method)));
+                    mark = MarkOf(owner);
+                    property = mark == Mark.None ? null : owner;
+                }
+                if (mark == Mark.None)
+                {
+                    mark = ReturnMarkOf(method);
                 }
             }
+            else
+            {
+                mark = ReturnMarkOf(method);
+            }
+            if (mark != Mark.Plain || !IsText(returned))
+            {
+                return;
+            }
+
+            foreach (var node in Unlocalized(returned, context.CancellationToken))
+            {
+                context.ReportDiagnostic(property is null
+                    ? Diagnostic.Create(ReturnDiagnostic, node.GetLocation(), GetMethodName(method))
+                    : Diagnostic.Create(
+                            GetterDiagnostic,
+                            node.GetLocation(),
+                            property.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)));
+            }
+        }
+
+        /// <summary>
+        /// Whether a returned value is text the rule can read: a <c>string</c>, or an array or a
+        /// collection written out. Anything else, a <c>Task&lt;string&gt;</c> made by hand or a
+        /// query, is taken at its mark's word.
+        /// </summary>
+        private static bool IsText(IOperation returned)
+        {
+            while (returned is IConversionOperation conversion)
+            {
+                returned = conversion.Operand;
+            }
+            switch (returned)
+            {
+                case IConditionalOperation conditional:
+                    return IsText(conditional.WhenTrue) || conditional.WhenFalse != null && IsText(conditional.WhenFalse);
+                case ICoalesceOperation coalesce:
+                    return IsText(coalesce.Value) || IsText(coalesce.WhenNull);
+                case ISwitchExpressionOperation choice:
+                    foreach (var arm in choice.Arms)
+                    {
+                        if (IsText(arm.Value))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+            }
+
+            var type = returned.Type;
+            if (type != null && type.SpecialType == SpecialType.System_String)
+            {
+                return true;
+            }
+            switch (returned)
+            {
+                case IArrayCreationOperation array:
+                    return array.Initializer != null && HoldsStrings(type);
+                case ICollectionExpressionOperation _:
+                    return HoldsStrings(type);
+                case IObjectCreationOperation creation:
+                    return creation.Initializer != null && HoldsStrings(type);
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Whether an array's or a collection's elements are strings, by its type.</summary>
+        private static bool HoldsStrings(ITypeSymbol type)
+        {
+            if (type is IArrayTypeSymbol array)
+            {
+                return array.ElementType.SpecialType == SpecialType.System_String;
+            }
+            if (type is INamedTypeSymbol named)
+            {
+                foreach (var argument in named.TypeArguments)
+                {
+                    if (argument.SpecialType == SpecialType.System_String)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /// <summary>Reports each expression in <paramref name="value"/> that is not localized.</summary>
@@ -482,13 +621,13 @@ namespace LocalizationAnalyzer
             // `visited` guards against cycles when tracing a local back to the values assigned to it.
             return FindLocalizationErrors(
                     semanticModel, expression, cancellationToken,
-                    new HashSet<ISymbol>(SymbolEqualityComparer.Default));
+                    new Trace());
         }
         private static IEnumerable<SyntaxNode> FindLocalizationErrors(
                 SemanticModel semanticModel,
                 ExpressionSyntax expression,
                 CancellationToken cancellationToken,
-                HashSet<ISymbol> visited)
+                Trace visited)
         {
             switch (expression)
             {
@@ -695,30 +834,192 @@ namespace LocalizationAnalyzer
             return space != null && space.Name == "System";
         }
 
-        /// <summary>Determine whether <paramref name="symbol"/> is marked <c>[Localized]</c>.</summary>
+        /// <summary>
+        /// One walk's trace of the locals it meets: those being judged, so a cycle of
+        /// assignments ends, and those judged, so a local reached by two paths is judged once.
+        /// </summary>
+        private sealed class Trace
+        {
+            public readonly HashSet<ISymbol> InProgress = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            public readonly Dictionary<ISymbol, bool> Verdicts = new Dictionary<ISymbol, bool>(SymbolEqualityComparer.Default);
+            /// <summary>How many times a cycle was cut: a verdict reached across one is not kept.</summary>
+            public int Cuts;
+        }
+
+        /// <summary>What a mark says of the member that carries it, or that answers to it.</summary>
+        private enum Mark
+        {
+            /// <summary>No mark: the member is no localized text's.</summary>
+            None,
+            /// <summary><c>[Localized]</c>: it holds or hands on localized text, which is checked.</summary>
+            Plain,
+            /// <summary><c>[Localized(Origin = true)]</c>: it makes localized text, and vouches for it.</summary>
+            Origin,
+        }
+
+        // a member's mark, and a method's return's, found once. The tables hold their symbols
+        // weakly and a boxed answer beside each, so they keep no compilation alive, which is
+        // what RS1008 guards against
+#pragma warning disable RS1008
+        private static readonly ConditionalWeakTable<ISymbol, object> Marks = new ConditionalWeakTable<ISymbol, object>();
+        private static readonly ConditionalWeakTable<ISymbol, object> ReturnMarks = new ConditionalWeakTable<ISymbol, object>();
+#pragma warning restore RS1008
+        private static readonly object[] Boxed = { Mark.None, Mark.Plain, Mark.Origin };
+
+        /// <summary>Determine whether <paramref name="symbol"/> is marked <c>[Localized]</c>, plainly or as an origin.</summary>
         private static bool SymbolIsLocalized(ISymbol symbol)
         {
-            return ContainsLocalizedAttribute(symbol.GetAttributes())
-                || RecordMarks.Twin(symbol) is ISymbol twin && ContainsLocalizedAttribute(twin.GetAttributes());
+            return MarkOf(symbol) != Mark.None;
         }
-        /// <summary>Determine whether the method's return value is marked <c>[return: Localized]</c>.</summary>
+        /// <summary>Determine whether the method's return value is marked <c>[return: Localized]</c>, plainly or as an origin.</summary>
         private static bool MethodReturnsLocalized(IMethodSymbol symbol)
         {
-            return ContainsLocalizedAttribute(symbol.GetReturnTypeAttributes());
+            return ReturnMarkOf(symbol) != Mark.None;
         }
-        private static bool ContainsLocalizedAttribute(ImmutableArray<AttributeData> attributes)
+
+        /// <summary>
+        /// The mark of a parameter, a property or a field: its own, a record's other half's
+        /// (<see cref="RecordMarks"/>), or, for one that carries none, the mark of the member it
+        /// overrides or implements, as PTL002 reads <c>[WordsKey]</c>.
+        /// </summary>
+        private static Mark MarkOf(ISymbol symbol)
+        {
+            if (symbol is null)
+            {
+                return Mark.None;
+            }
+            // List<string>.Add is List<T>.Add to its marks, and one entry in the table
+            symbol = symbol.OriginalDefinition;
+            if (Marks.TryGetValue(symbol, out var known))
+            {
+                return (Mark)known;
+            }
+
+            var mark = OwnMark(symbol.GetAttributes());
+            if (mark == Mark.None)
+            {
+                foreach (var same in RecordMarks.Group(symbol))
+                {
+                    mark = OwnMark(same.GetAttributes());
+                    if (mark != Mark.None)
+                    {
+                        break;
+                    }
+                }
+            }
+            // { [return: Localized] get; } marks what the property hands back
+            if (mark == Mark.None && symbol is IPropertySymbol read && read.GetMethod != null)
+            {
+                mark = OwnMark(read.GetMethod.GetReturnTypeAttributes());
+            }
+            if (mark == Mark.None)
+            {
+                switch (symbol)
+                {
+                    case IParameterSymbol parameter:
+                        mark = Inherited(parameter.ContainingSymbol, member =>
+                        {
+                            var parameters = member is IMethodSymbol method
+                                ? method.Parameters
+                                : ((IPropertySymbol)member).Parameters;
+                            return parameter.Ordinal < parameters.Length ? MarkOf(parameters[parameter.Ordinal]) : Mark.None;
+                        });
+                        break;
+                    case IPropertySymbol property:
+                        mark = Inherited(property, MarkOf);
+                        break;
+                }
+            }
+
+            var found = Boxed[(int)mark];
+            Marks.GetValue(symbol, _ => found);
+            return mark;
+        }
+
+        /// <summary>The mark on a method's return: its own, or that of the method it overrides or implements.</summary>
+        private static Mark ReturnMarkOf(IMethodSymbol method)
+        {
+            if (method is null)
+            {
+                return Mark.None;
+            }
+            method = (method.ReducedFrom ?? method).OriginalDefinition;
+            if (ReturnMarks.TryGetValue(method, out var known))
+            {
+                return (Mark)known;
+            }
+
+            var mark = OwnMark(method.GetReturnTypeAttributes());
+            if (mark == Mark.None)
+            {
+                mark = Inherited(method, member => member is IMethodSymbol basis ? ReturnMarkOf(basis) : Mark.None);
+            }
+
+            var found = Boxed[(int)mark];
+            ReturnMarks.GetValue(method, _ => found);
+            return mark;
+        }
+
+        /// <summary>
+        /// The mark a member with none of its own answers to: the nearest up its override
+        /// chain, else an interface member's that it implements, and where two of those
+        /// disagree the plain one, which is checked.
+        /// </summary>
+        private static Mark Inherited(ISymbol member, Func<ISymbol, Mark> markOf)
+        {
+            if (!(member is IMethodSymbol) && !(member is IPropertySymbol))
+            {
+                return Mark.None;
+            }
+            ISymbol overridden = member is IMethodSymbol method
+                ? (ISymbol)method.OverriddenMethod
+                : ((IPropertySymbol)member).OverriddenProperty;
+
+            var implemented = Mark.None;
+            foreach (var basis in WordsKeyAnalyzer.BaseMembers(member, null))
+            {
+                var mark = markOf(basis);
+                if (mark == Mark.None)
+                {
+                    continue;
+                }
+                if (overridden != null && SymbolEqualityComparer.Default.Equals(basis, overridden))
+                {
+                    return mark;
+                }
+                if (mark == Mark.Plain || implemented == Mark.None)
+                {
+                    implemented = mark;
+                }
+            }
+            return implemented;
+        }
+
+        /// <summary>What the attributes of one declaration say: <c>Origin = true</c> makes the mark an origin's.</summary>
+        private static Mark OwnMark(ImmutableArray<AttributeData> attributes)
         {
             for (int i = 0; i < attributes.Length; i++)
             {
                 var type = attributes[i].AttributeClass;
-                var typeName = type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                if (typeName == LocalizationAttributeName)
+                if (type is null || type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) != LocalizationAttributeName)
                 {
-                    return true;
+                    continue;
                 }
+                foreach (var named in attributes[i].NamedArguments)
+                {
+                    if (named.Key == "Origin"
+                            && named.Value.Kind != TypedConstantKind.Array
+                            && named.Value.Value is bool origin
+                            && origin)
+                    {
+                        return Mark.Origin;
+                    }
+                }
+                return Mark.Plain;
             }
-            return false;
+            return Mark.None;
         }
+
         /// <summary>
         /// Determine whether <paramref name="expression"/> fails to produce a localized
         /// value: it neither reads a <c>[Localized]</c> member nor invokes a method
@@ -730,7 +1031,7 @@ namespace LocalizationAnalyzer
                 SemanticModel semanticModel,
                 ExpressionSyntax expression,
                 CancellationToken cancellationToken,
-                HashSet<ISymbol> visited)
+                Trace visited)
         {
             switch (expression)
             {
@@ -747,9 +1048,22 @@ namespace LocalizationAnalyzer
                         {
                             return LocalIsLocalizationError(semanticModel, local, cancellationToken, visited);
                         }
+                        // `value` in a marked property's setter is the property's own text
+                        if (symbol is IParameterSymbol assigned
+                                && assigned.ContainingSymbol is IMethodSymbol setter
+                                && setter.MethodKind == MethodKind.PropertySet
+                                && assigned.Ordinal == setter.Parameters.Length - 1
+                                && SymbolIsLocalized(setter.AssociatedSymbol))
+                        {
+                            return false;
+                        }
 
                         return !SymbolIsLocalized(symbol);
                     }
+                // and so is `field` in any of its accessors
+                case FieldExpressionSyntax backing:
+                    return !(semanticModel.GetSymbolInfo(backing, cancellationToken).Symbol is IFieldSymbol held)
+                        || !SymbolIsLocalized(held) && !SymbolIsLocalized(held.AssociatedSymbol);
                 // string.Empty is no text, as "" is, and nor is another of the framework's empties
                 case MemberAccessExpressionSyntax empty
                         when empty.Name.Identifier.ValueText == "Empty"
@@ -803,6 +1117,11 @@ namespace LocalizationAnalyzer
                         if (!(semanticModel.GetSymbolInfo(invocation.Expression, cancellationToken).Symbol is IMethodSymbol symbol))
                         {
                             return true;
+                        }
+                        // task.ConfigureAwait(false) is the task, awaited another way
+                        if (symbol.Name == "ConfigureAwait" && invocation.Expression is MemberAccessExpressionSyntax configured)
+                        {
+                            return IsLocalizationError(semanticModel, configured.Expression, cancellationToken, visited);
                         }
                         // Array.Empty<string>() is no text
                         if (invocation.ArgumentList.Arguments.Count == 0 && IsFrameworkEmpty(symbol))
@@ -868,16 +1187,21 @@ namespace LocalizationAnalyzer
                 SemanticModel semanticModel,
                 ILocalSymbol local,
                 CancellationToken cancellationToken,
-                HashSet<ISymbol> visited)
+                Trace visited)
         {
-            // Already being evaluated further up the stack (e.g. `a = a`): don't recurse into it again.
-            if (!visited.Add(local))
+            if (visited.Verdicts.TryGetValue(local, out var judged))
             {
+                return judged;
+            }
+            // Already being judged further up the stack (e.g. `a = a`): don't recurse into it again.
+            if (!visited.InProgress.Add(local))
+            {
+                visited.Cuts++;
                 return false;
             }
 
-            // visited is the trace in progress and no verdict: once this local is judged it
-            // leaves, so its next use is judged again and not waved through
+            var cuts = visited.Cuts;
+            var raw = false;
             try
             {
                 var sources = GetLocalValueExpressions(local, semanticModel, cancellationToken, out var filled, out var filledRaw);
@@ -885,6 +1209,7 @@ namespace LocalizationAnalyzer
                 {
                     // Filled by an unmarked out parameter, or no visible initializer, assignment or out
                     // argument to inspect — can't prove it's localized.
+                    raw = true;
                     return true;
                 }
 
@@ -892,6 +1217,7 @@ namespace LocalizationAnalyzer
                 {
                     if (IsLocalizationError(semanticModel, source, cancellationToken, visited))
                     {
+                        raw = true;
                         return true;
                     }
                 }
@@ -899,7 +1225,12 @@ namespace LocalizationAnalyzer
             }
             finally
             {
-                visited.Remove(local);
+                visited.InProgress.Remove(local);
+                // a verdict reached past a cut cycle may have taken a raw local on trust
+                if (raw || cuts == visited.Cuts)
+                {
+                    visited.Verdicts[local] = raw;
+                }
             }
         }
 
@@ -927,6 +1258,23 @@ namespace LocalizationAnalyzer
                 {
                     results.Add(declarator.Initializer.Value);
                 }
+                // a foreach variable is one of its collection's texts
+                if (declared is ForEachStatementSyntax each)
+                {
+                    results.Add(each.Expression);
+                }
+                // a pattern's variable is the value matched, where the pattern is the whole match
+                if (declared is SingleVariableDesignationSyntax designation && designation.Parent is PatternSyntax pattern)
+                {
+                    if (pattern.Parent is IsPatternExpressionSyntax match)
+                    {
+                        results.Add(match.Expression);
+                    }
+                    else if (pattern.Parent is SwitchExpressionArmSyntax arm && arm.Parent is SwitchExpressionSyntax choice)
+                    {
+                        results.Add(choice.GoverningExpression);
+                    }
+                }
                 if (scope is null)
                 {
                     scope = ScopeOf(declared);
@@ -935,7 +1283,11 @@ namespace LocalizationAnalyzer
 
             if (scope != null)
             {
-                foreach (var node in scope.DescendantNodes())
+                // the top-level statements are one scope, and the types under them none of it
+                var nodes = scope is CompilationUnitSyntax unit
+                    ? unit.Members.OfType<GlobalStatementSyntax>().SelectMany(statement => statement.DescendantNodes())
+                    : scope.DescendantNodes();
+                foreach (var node in nodes)
                 {
                     switch (node)
                     {
@@ -944,10 +1296,25 @@ namespace LocalizationAnalyzer
                                 || assignment.IsKind(SyntaxKind.AddAssignmentExpression)
                                 || assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
                             {
-                                var target = semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol;
+                                // lines[0] = text fills the array the local holds
+                                var assigned = assignment.Left is ElementAccessExpressionSyntax slot ? slot.Expression : assignment.Left;
+                                var target = semanticModel.GetSymbolInfo(assigned, cancellationToken).Symbol;
                                 if (target != null && SymbolEqualityComparer.Default.Equals(target, local))
                                 {
                                     results.Add(assignment.Right);
+                                }
+                                break;
+                            }
+                        // and list.Add(text) the collection
+                        case InvocationExpressionSyntax adding
+                                when adding.ArgumentList.Arguments.Count == 1
+                                && adding.Expression is MemberAccessExpressionSyntax added
+                                && added.Name.Identifier.ValueText == "Add":
+                            {
+                                var target = semanticModel.GetSymbolInfo(added.Expression, cancellationToken).Symbol;
+                                if (target != null && SymbolEqualityComparer.Default.Equals(target, local))
+                                {
+                                    results.Add(adding.ArgumentList.Arguments[0].Expression);
                                 }
                                 break;
                             }
@@ -991,8 +1358,16 @@ namespace LocalizationAnalyzer
             {
                 if (node is BlockSyntax
                         || node is ArrowExpressionClauseSyntax
-                        || node is AnonymousFunctionExpressionSyntax
-                        || node is CompilationUnitSyntax)
+                        || node is AnonymousFunctionExpressionSyntax)
+                {
+                    return node;
+                }
+                if (node is GlobalStatementSyntax)
+                {
+                    return node.Parent;
+                }
+                // an initializer's local goes no further than its member
+                if (node is MemberDeclarationSyntax)
                 {
                     return node;
                 }

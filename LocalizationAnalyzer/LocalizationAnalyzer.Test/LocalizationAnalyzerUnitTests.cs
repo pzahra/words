@@ -21,7 +21,7 @@ namespace PatTech.Localization
         | System.AttributeTargets.Property
         | System.AttributeTargets.Field,
         AllowMultiple = false)]
-    public class LocalizedAttribute : System.Attribute { }
+    public class LocalizedAttribute : System.Attribute { public bool Origin { get; set; } }
 }
 ";
 
@@ -67,10 +67,10 @@ public static class Program
     {
     }
 
-    [return: Localized]
+    [return: Localized(Origin = true)]
     static string GetLocalizedMessage()
     {
-        return string.Join("" "", ""hello"", ""there"");
+        return ""hello"";
     }
 }
 " + AttributeSource;
@@ -86,7 +86,7 @@ using PatTech.Localization;
 
 public static class Program
 {
-    [Localized]
+    [Localized(Origin = true)]
     static string Bye
     {
         get { return ""goodbye""; }
@@ -217,7 +217,7 @@ using PatTech.Localization;
 
 public static class Program
 {
-    [Localized]
+    [Localized(Origin = true)]
     static string Bye
     {
         get { return ""goodbye""; }
@@ -257,7 +257,7 @@ public class ViewModel
     [Localized]
     string? note;
 
-    [Localized]
+    [Localized(Origin = true)]
     static string Known
     {
         get { return ""known""; }
@@ -308,7 +308,7 @@ public class ViewModel
     [Localized]
     public string? Failure { get; set; }
 
-    [Localized]
+    [Localized(Origin = true)]
     static string Known
     {
         get { return ""known""; }

@@ -9,7 +9,7 @@ namespace LocalizationAnalyzer.Test
     /// <summary>
     /// PTL001 past a call's arguments and a statement's assignments (SPEC: PTL001, Where it
     /// looks): a constructor's, an indexer's and an attribute's arguments, initializers and
-    /// defaults, an array's elements, and a marked method's returns.
+    /// defaults, and an array's elements.
     /// </summary>
     [TestClass]
     public class LocalizedReachTests
@@ -23,12 +23,12 @@ namespace PatTech.Localization
         | System.AttributeTargets.Property
         | System.AttributeTargets.Field,
         AllowMultiple = false)]
-    public class LocalizedAttribute : System.Attribute { }
+    public class LocalizedAttribute : System.Attribute { public bool Origin { get; set; } }
 }
 
 public static class Source
 {
-    [return: PatTech.Localization.Localized] public static string Text() => string.Concat(""built"", "" up"");
+    [return: PatTech.Localization.Localized(Origin = true)] public static string Text() => string.Concat(""built"", "" up"");
     public static string Raw() => string.Concat(""not"", "" marked"");
 }
 ";
@@ -356,47 +356,6 @@ public static class Sink
 " + Shared);
             test.ExpectedDiagnostics.Add(At(LocalizationAnalyzer.MethodParameterDiagnostic, 0, "text", "Show"));
             await test.RunAsync(System.Threading.CancellationToken.None);
-        }
-
-        //a marked method is where text becomes localized as often as where it is passed on,
-        //so only a constant, which can be no translation, is reported
-        [TestMethod]
-        public async Task AMarkedMethodsReturn_IsReportedOnlyForAConstant()
-        {
-            await Verify(@"
-using PatTech.Localization;
-
-public class C
-{
-    const string Brand = ""Words"";
-
-    [return: Localized] static string Title() => {|#0:""Dashboard""|};
-    [return: Localized] static string Named() { return {|#1:Brand|}; }
-    [return: Localized] static string Either(bool raw) => raw ? {|#2:""Raw arm""|} : Source.Text();
-    [return: Localized] static string Folded() => {|#3:""Dash"" + ""board""|};
-
-    [return: Localized] static string Built() => Source.Raw();
-    [return: Localized] static string Joined(string a) => string.Join("" "", a, a);
-    [return: Localized] static string Marked(string id) => $""#{id}#"";
-    [return: Localized] static string Passed() => Source.Text();
-    [return: Localized] static string None() => """";
-    static string Unmarked() => ""anything"";
-    [Localized] static string Property => ""a getter is taken at its word"";
-
-    [return: Localized]
-    static string Outer()
-    {
-        System.Func<string> inner = () => ""a lambda's own"";
-        [return: Localized] static string Local() => {|#4:""A local's""|};
-        return inner() + Local();
-    }
-}
-",
-                At(LocalizationAnalyzer.ReturnDiagnostic, 0, "Title"),
-                At(LocalizationAnalyzer.ReturnDiagnostic, 1, "Named"),
-                At(LocalizationAnalyzer.ReturnDiagnostic, 2, "Either"),
-                At(LocalizationAnalyzer.ReturnDiagnostic, 3, "Folded"),
-                At(LocalizationAnalyzer.ReturnDiagnostic, 4, "Local"));
         }
     }
 }

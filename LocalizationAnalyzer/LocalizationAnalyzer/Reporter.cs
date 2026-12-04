@@ -112,43 +112,59 @@ namespace LocalizationAnalyzer
     /// A record's constructor parameter and the property of its name and type are one member to
     /// whoever writes <c>record Item([WordsKey] string Key)</c>, though the attribute lands on
     /// the parameter alone, and on the property alone when written <c>[property: WordsKey]</c>.
-    /// The rules read a mark on either as a mark on both.
+    /// The rules read a mark on any of them as a mark on all: the property, wherever up the
+    /// record's bases it is declared, and each constructor parameter of its type that names it.
     /// </summary>
     internal static class RecordMarks
     {
-        /// <summary>The other half of <paramref name="symbol"/>, or null when it has none.</summary>
-        public static ISymbol Twin(ISymbol symbol)
+        /// <summary>The symbols that are one member with <paramref name="symbol"/>; none for what is no record's.</summary>
+        public static IEnumerable<ISymbol> Group(ISymbol symbol)
         {
+            IPropertySymbol property = null;
             switch (symbol)
             {
-                case IPropertySymbol property when !property.IsIndexer && property.ContainingType != null && property.ContainingType.IsRecord:
-                    foreach (var constructor in property.ContainingType.InstanceConstructors)
-                    {
-                        foreach (var parameter in constructor.Parameters)
-                        {
-                            if (parameter.Name == property.Name && SymbolEqualityComparer.Default.Equals(parameter.Type, property.Type))
-                            {
-                                return parameter;
-                            }
-                        }
-                    }
-                    return null;
+                case IPropertySymbol own when IsRecordProperty(own):
+                    property = own;
+                    break;
                 case IParameterSymbol parameter
                         when parameter.ContainingSymbol is IMethodSymbol constructor
                         && constructor.MethodKind == MethodKind.Constructor
                         && constructor.ContainingType != null
                         && constructor.ContainingType.IsRecord:
-                    foreach (var member in constructor.ContainingType.GetMembers(parameter.Name))
+                    for (var type = constructor.ContainingType; type != null && property is null; type = type.BaseType)
                     {
-                        if (member is IPropertySymbol property && SymbolEqualityComparer.Default.Equals(property.Type, parameter.Type))
+                        foreach (var member in type.GetMembers(parameter.Name))
                         {
-                            return property;
+                            if (member is IPropertySymbol named
+                                    && IsRecordProperty(named)
+                                    && SymbolEqualityComparer.Default.Equals(named.Type, parameter.Type))
+                            {
+                                property = named;
+                                break;
+                            }
                         }
                     }
-                    return null;
-                default:
-                    return null;
+                    break;
+            }
+            if (property is null)
+            {
+                yield break;
+            }
+
+            yield return property;
+            foreach (var constructor in property.ContainingType.InstanceConstructors)
+            {
+                foreach (var parameter in constructor.Parameters)
+                {
+                    if (parameter.Name == property.Name && SymbolEqualityComparer.Default.Equals(parameter.Type, property.Type))
+                    {
+                        yield return parameter;
+                    }
+                }
             }
         }
+
+        private static bool IsRecordProperty(IPropertySymbol property)
+            => !property.IsIndexer && !property.IsStatic && property.ContainingType != null && property.ContainingType.IsRecord;
     }
 }

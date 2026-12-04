@@ -13,14 +13,22 @@ namespace PatTech.Localization
 	/// must itself be localized, or the analyzer reports a warning at the offending
 	/// expression. That is an argument passed to a marked parameter of a method, a
 	/// constructor, an indexer or an attribute; a value assigned to a marked property
-	/// or field (or, inside a method, to its own marked <c>ref</c> or <c>out</c>
-	/// parameter); and what a marked field, property or parameter is declared with,
-	/// an initializer or a default. An array is checked element by element.
+	/// or field (or, inside a method, to its own marked parameter); and what a
+	/// marked field, property or parameter is declared with, an initializer or a
+	/// default. An array is checked element by element.
 	/// </para>
 	/// <para>
-	/// On a return value, <c>[return: Localized]</c> is a promise the analyzer takes
-	/// at its word: a call to the method counts as localized. What the method returns
-	/// is checked for one thing only, a constant string, which can be no translation.
+	/// What a marked member hands back is held to the same promise. Each value a
+	/// method marked <c>[return: Localized]</c> returns, each value a marked
+	/// property's getter returns, and each value a method assigns to its marked
+	/// <c>out</c> parameter must be localized, and a call to the method or a read of
+	/// the property counts as localized in turn. A member that makes its own text,
+	/// a lookup, a renderer, a join of labels it vouches for, says so with
+	/// <see cref="Origin"/>, and is not checked.
+	/// </para>
+	/// <para>
+	/// An override or an implementation that carries no mark of its own answers to
+	/// the mark of the member it overrides or implements.
 	/// </para>
 	/// <para>
 	/// An expression counts as localized when it reads from another
@@ -46,5 +54,27 @@ namespace PatTech.Localization
 		| AttributeTargets.Property
 		| AttributeTargets.Field,
 		AllowMultiple = false)]
-	public class LocalizedAttribute : Attribute { }
+	public class LocalizedAttribute : Attribute
+	{
+		/// <summary>
+		/// Says the marked member is where its text becomes localized, rather than
+		/// where localized text is passed on, so the analyzer does not check what it
+		/// hands back.
+		/// </summary>
+		/// <remarks>
+		/// It speaks for what a member hands out: a method's return
+		/// (<c>[return: Localized(Origin = true)]</c>), a property's or an indexer's
+		/// getter, and an <c>out</c> parameter. What is assigned to an origin's
+		/// property is still checked. On any other parameter and on a field it says
+		/// nothing. On an interface's or an abstract member it says that each
+		/// implementation makes its own text.
+		/// <example>
+		/// <code>
+		/// [return: Localized(Origin = true)]
+		/// static string Missing(string key) => $"#{key}#";
+		/// </code>
+		/// </example>
+		/// </remarks>
+		public bool Origin { get; set; }
+	}
 }

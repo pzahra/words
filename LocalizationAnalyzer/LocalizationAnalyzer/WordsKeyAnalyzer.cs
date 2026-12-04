@@ -380,7 +380,13 @@ namespace LocalizationAnalyzer
                 {
                     continue;
                 }
-                var value = context.SemanticModel.GetOperation(parameter.Default.Value, context.CancellationToken);
+                // the compiler has no operation for a parenthesized default as such
+                var written = parameter.Default.Value;
+                while (written is ParenthesizedExpressionSyntax parenthesized)
+                {
+                    written = parenthesized.Expression;
+                }
+                var value = context.SemanticModel.GetOperation(written, context.CancellationToken);
                 if (value != null)
                 {
                     CheckValue(reporter, value, keys);
@@ -477,6 +483,11 @@ namespace LocalizationAnalyzer
         /// </summary>
         private static Location PlaceOf(IOperation value)
         {
+            // a default another assembly wrote is reported on the call, as it stands
+            if (value.IsImplicit)
+            {
+                return value.Syntax.GetLocation();
+            }
             var written = value.Syntax;
             while (written.Parent is ParenthesizedExpressionSyntax parenthesized)
             {
@@ -496,6 +507,14 @@ namespace LocalizationAnalyzer
             {
                 switch (value)
                 {
+                    // a ?: , a ?? or a switch under a conversion, a cast among them, is its arms,
+                    // each of which is unwrapped in its turn
+                    case IConversionOperation chosen
+                            when chosen.Operand is IConditionalOperation
+                            || chosen.Operand is ICoalesceOperation
+                            || chosen.Operand is ISwitchExpressionOperation:
+                        value = chosen.Operand;
+                        continue;
                     case IConversionOperation boxed when boxed.IsImplicit
                             && boxed.Type?.SpecialType == SpecialType.System_Object
                             && boxed.Operand.Type?.SpecialType != SpecialType.System_String:
@@ -620,7 +639,7 @@ namespace LocalizationAnalyzer
         /// implements, explicitly or implicitly, for its own type or for <paramref name="receiver"/>,
         /// which may implement an interface through it by inheritance; nothing for any other symbol.
         /// </summary>
-        private static IEnumerable<ISymbol> BaseMembers(ISymbol member, ITypeSymbol receiver)
+        internal static IEnumerable<ISymbol> BaseMembers(ISymbol member, ITypeSymbol receiver)
         {
             // a generic method called as Generic<int> implements as its definition, Generic<T>
             if (member is IMethodSymbol generic && !SymbolEqualityComparer.Default.Equals(generic, generic.ConstructedFrom))
@@ -682,7 +701,20 @@ namespace LocalizationAnalyzer
         }
 
         private static bool HasOwnWordsKeyAttribute(ISymbol symbol)
-            => CarriesWordsKeyAttribute(symbol) || RecordMarks.Twin(symbol) is ISymbol twin && CarriesWordsKeyAttribute(twin);
+        {
+            if (CarriesWordsKeyAttribute(symbol))
+            {
+                return true;
+            }
+            foreach (var same in RecordMarks.Group(symbol))
+            {
+                if (CarriesWordsKeyAttribute(same))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         private static bool CarriesWordsKeyAttribute(ISymbol symbol)
         {
