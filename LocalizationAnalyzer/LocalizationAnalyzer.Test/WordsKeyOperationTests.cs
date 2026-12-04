@@ -289,5 +289,75 @@ public static class C
                 Unknown(0, "nope.parenthesized"),
                 VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(1).WithArguments("nope."));
         }
+
+        //each is a key as written, the arm the compiler would fold away among them
+        [TestMethod]
+        public async Task AnArmOfAConditionalOrASwitch_AndASideOfACoalesce_AreEachAKey()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public static class C
+{
+    static void Use([WordsKey] string key) { }
+    [WordsKey] static string Key { get; set; }
+
+    static void M(bool flag, string built, int n)
+    {
+        Use(flag ? {|#0:""nope.arm""|} : ""material.metals"");
+        Use(built ?? {|#1:""nope.side""|});
+        Use(n switch { 1 => {|#2:""nope.switched""|}, 2 => ""material.metals"", _ => throw new System.Exception() });
+        Key = flag ? ""material.metals"" : {|#3:""nope.assigned""|};
+        Use(false ? {|#4:""nope.folded""|} : ""material.metals"");
+        Use(flag ? ""material.metals"" : built);
+        Use(flag ? {|#5:""nope."" + built|} : ""material.metals"");
+
+        Key ??= {|#6:""nope.defaulted""|};
+        Key ??= ""material.metals"";
+    }
+}
+",
+                Unknown(0, "nope.arm"),
+                Unknown(1, "nope.side"),
+                Unknown(2, "nope.switched"),
+                Unknown(3, "nope.assigned"),
+                Unknown(4, "nope.folded"),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(5).WithArguments("nope."),
+                Unknown(6, "nope.defaulted"));
+        }
+
+        //record Item([WordsKey] string Key) puts the attribute on the parameter alone, and
+        //[property: WordsKey] on the property alone: a mark on either is a mark on both
+        [TestMethod]
+        public async Task ARecordsParameterAndItsProperty_ShareTheMark()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }
+
+public record Item([WordsKey] string Key);
+public record Marked([property: WordsKey] string Key = {|#0:""nope.default""|});
+public record Plain(string Key);
+
+public static class C
+{
+    static void M(Item item)
+    {
+        var made = new Item({|#1:""nope.created""|});
+        var copy = item with { Key = {|#2:""nope.copied""|} };
+        var marked = new Marked({|#3:""nope.property""|});
+        var set = new Marked(""material.metals"") { Key = {|#4:""nope.set""|} };
+        var known = item with { Key = ""material.metals"" };
+        var plain = new Plain(""anything"") { Key = ""at all"" };
+    }
+}
+",
+                Unknown(0, "nope.default"),
+                Unknown(1, "nope.created"),
+                Unknown(2, "nope.copied"),
+                Unknown(3, "nope.property"),
+                Unknown(4, "nope.set"));
+        }
     }
 }

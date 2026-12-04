@@ -164,7 +164,8 @@ namespace LocalizationAnalyzer
             context.RegisterOperationAction(
                     c => AnalyzeAssignment(new Reporter(c), c.Operation),
                     OperationKind.SimpleAssignment,
-                    OperationKind.CompoundAssignment);
+                    OperationKind.CompoundAssignment,
+                    OperationKind.CoalesceAssignment);
             context.RegisterOperationAction(
                     AnalyzeInitializer,
                     OperationKind.FieldInitializer,
@@ -198,9 +199,9 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>
-        /// A simple or <c>+=</c> assignment to a marked property or field, in a statement, an
-        /// object initializer, a <c>with</c> or an attribute's <c>Name = value</c>, and, inside
-        /// a method, to its own marked <c>ref</c> or <c>out</c> parameter. An element of a marked
+        /// A simple, <c>+=</c> or <c>??=</c> assignment to a marked property or field, in a
+        /// statement, an object initializer, a <c>with</c> or an attribute's <c>Name = value</c>,
+        /// and, inside a method, to its own marked parameter. An element of a marked
         /// array is one of its texts, so an assignment to it is one to the array's member.
         /// </summary>
         private static void AnalyzeAssignment(Reporter reporter, IOperation operation)
@@ -216,6 +217,10 @@ namespace LocalizationAnalyzer
                 case ICompoundAssignmentOperation compound when compound.OperatorKind == BinaryOperatorKind.Add:
                     target = compound.Target;
                     value = compound.Value;
+                    break;
+                case ICoalesceAssignmentOperation coalesce:
+                    target = coalesce.Target;
+                    value = coalesce.Value;
                     break;
                 default:
                     return;
@@ -235,8 +240,7 @@ namespace LocalizationAnalyzer
                 case IPropertyReferenceOperation property:
                     symbol = property.Property;
                     break;
-                case IParameterReferenceOperation parameter
-                        when parameter.Parameter.RefKind == RefKind.Out || parameter.Parameter.RefKind == RefKind.Ref:
+                case IParameterReferenceOperation parameter:
                     symbol = parameter.Parameter;
                     break;
                 default:
@@ -561,6 +565,17 @@ namespace LocalizationAnalyzer
                         yield return node;
                     }
                     break;
+                // a ??= b used as a value is a ?? b
+                case AssignmentExpressionSyntax defaulted when defaulted.IsKind(SyntaxKind.CoalesceAssignmentExpression):
+                    foreach (var node in FindLocalizationErrors(semanticModel, defaulted.Left, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    foreach (var node in FindLocalizationErrors(semanticModel, defaulted.Right, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    break;
                 // a throw in a value's place hands on nothing
                 case ThrowExpressionSyntax _:
                     break;
@@ -683,7 +698,8 @@ namespace LocalizationAnalyzer
         /// <summary>Determine whether <paramref name="symbol"/> is marked <c>[Localized]</c>.</summary>
         private static bool SymbolIsLocalized(ISymbol symbol)
         {
-            return ContainsLocalizedAttribute(symbol.GetAttributes());
+            return ContainsLocalizedAttribute(symbol.GetAttributes())
+                || RecordMarks.Twin(symbol) is ISymbol twin && ContainsLocalizedAttribute(twin.GetAttributes());
         }
         /// <summary>Determine whether the method's return value is marked <c>[return: Localized]</c>.</summary>
         private static bool MethodReturnsLocalized(IMethodSymbol symbol)
@@ -817,6 +833,9 @@ namespace LocalizationAnalyzer
                     return IsLocalizationError(semanticModel, retyped.Left, cancellationToken, visited);
                 case AssignmentExpressionSyntax assigned when assigned.IsKind(SyntaxKind.SimpleAssignmentExpression):
                     return IsLocalizationError(semanticModel, assigned.Right, cancellationToken, visited);
+                case AssignmentExpressionSyntax defaulted when defaulted.IsKind(SyntaxKind.CoalesceAssignmentExpression):
+                    return IsLocalizationError(semanticModel, defaulted.Left, cancellationToken, visited)
+                        || IsLocalizationError(semanticModel, defaulted.Right, cancellationToken, visited);
                 case ThrowExpressionSyntax _:
                     return false;
                 case ConditionalExpressionSyntax conditional:
@@ -857,22 +876,31 @@ namespace LocalizationAnalyzer
                 return false;
             }
 
-            var sources = GetLocalValueExpressions(local, semanticModel, cancellationToken, out var filled, out var filledRaw);
-            if (filledRaw || sources.Count == 0 && !filled)
+            // visited is the trace in progress and no verdict: once this local is judged it
+            // leaves, so its next use is judged again and not waved through
+            try
             {
-                // Filled by an unmarked out parameter, or no visible initializer, assignment or out
-                // argument to inspect — can't prove it's localized.
-                return true;
-            }
-
-            foreach (var source in sources)
-            {
-                if (IsLocalizationError(semanticModel, source, cancellationToken, visited))
+                var sources = GetLocalValueExpressions(local, semanticModel, cancellationToken, out var filled, out var filledRaw);
+                if (filledRaw || sources.Count == 0 && !filled)
                 {
+                    // Filled by an unmarked out parameter, or no visible initializer, assignment or out
+                    // argument to inspect — can't prove it's localized.
                     return true;
                 }
+
+                foreach (var source in sources)
+                {
+                    if (IsLocalizationError(semanticModel, source, cancellationToken, visited))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
-            return false;
+            finally
+            {
+                visited.Remove(local);
+            }
         }
 
         /// <summary>
@@ -911,7 +939,10 @@ namespace LocalizationAnalyzer
                 {
                     switch (node)
                     {
-                        case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression):
+                        case AssignmentExpressionSyntax assignment
+                                when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+                                || assignment.IsKind(SyntaxKind.AddAssignmentExpression)
+                                || assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
                             {
                                 var target = semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol;
                                 if (target != null && SymbolEqualityComparer.Default.Equals(target, local))

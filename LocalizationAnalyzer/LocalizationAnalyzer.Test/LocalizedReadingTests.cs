@@ -146,5 +146,108 @@ public class C
                 Shown(0), Shown(1), Shown(2),
                 Property(3, "Vm.Title"), Property(3, "Vm.Caption"));
         }
+
+        //a ??= b fills its target as = does, and used as a value it is a ?? b
+        [TestMethod]
+        public async Task ACoalesceAssignment_IsAnAssignment_AndAValueOfTwoSides()
+        {
+            await Verify(@"
+public class C
+{
+    static void M(Vm vm)
+    {
+        vm.Title ??= Source.Text();
+        Sink.Show(vm.Title ??= Source.Text());
+        var kept = Source.Text();
+        kept ??= Source.Text();
+        Sink.Show(kept);
+
+        vm.Title ??= {|#0:""Raw default""|};
+        var held = Source.Text();
+        held ??= ""Raw into a local"";
+        Sink.Show({|#1:held|});
+        var built = Source.Text();
+        built += "" and more"";
+        Sink.Show({|#2:built|});
+    }
+}
+",
+                Property(0, "Vm.Title"), Shown(1), Shown(2));
+        }
+
+        //a local judged raw is raw at each use, not at its first alone
+        [TestMethod]
+        public async Task ARawLocal_IsReportedAtEachUse()
+        {
+            await Verify(@"
+public class C
+{
+    static void Say([PatTech.Localization.Localized] params string[] lines) { }
+
+    static void M()
+    {
+        var raw = ""Raw"";
+        Say({|#0:raw|}, {|#1:raw|}, Source.Text());
+        Sink.Show({|#2:raw|});
+        var text = Source.Text();
+        Say(text, text);
+    }
+}
+",
+                VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(0).WithArguments("lines", "Say"),
+                VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(1).WithArguments("lines", "Say"),
+                Shown(2));
+        }
+
+        //record R([Localized] string Title) puts the attribute on the parameter alone: the
+        //property it declares is marked with it
+        [TestMethod]
+        public async Task ARecordsParameterAndItsProperty_ShareTheMark()
+        {
+            await Verify(@"
+namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }
+
+public record R([PatTech.Localization.Localized] string Title);
+public record P([property: PatTech.Localization.Localized] string Title);
+
+public class C
+{
+    static void M(R r, P p)
+    {
+        Sink.Show(r.Title);
+        Sink.Show(p.Title);
+        var fine = r with { Title = Source.Text() };
+
+        var made = new R({|#0:""Raw made""|});
+        var copy = r with { Title = {|#1:""Raw copied""|} };
+        var other = new P({|#2:""Raw to the property's parameter""|});
+    }
+}
+",
+                VerifyCS.Diagnostic(LocalizationAnalyzer.ConstructorParameterDiagnostic).WithLocation(0).WithArguments("Title", "R"),
+                Property(1, "R.Title"),
+                VerifyCS.Diagnostic(LocalizationAnalyzer.ConstructorParameterDiagnostic).WithLocation(2).WithArguments("Title", "P"));
+        }
+
+        //a marked parameter holds localized text for the whole of its method
+        [TestMethod]
+        public async Task AMarkedValueParameter_IsCheckedWhereItIsReassigned()
+        {
+            await Verify(@"
+public class C
+{
+    static void E([PatTech.Localization.Localized] string text, [PatTech.Localization.Localized] string other, string unmarked)
+    {
+        other = Source.Text();
+        other = other ?? """";
+        unmarked = ""anything"";
+
+        text = {|#0:""Raw into a marked parameter""|};
+        Sink.Show(text);
+    }
+}
+",
+                VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(0).WithArguments("text", "E"));
+        }
     }
 }

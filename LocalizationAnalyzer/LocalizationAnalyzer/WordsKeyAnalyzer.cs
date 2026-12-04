@@ -161,8 +161,9 @@ namespace LocalizationAnalyzer
                         c => AnalyzeArguments(new Reporter(c), ((IPropertyReferenceOperation)c.Operation).Arguments, keys, ((IPropertyReferenceOperation)c.Operation).Instance?.Type),
                         OperationKind.PropertyReference);
                 start.RegisterOperationAction(
-                        c => AnalyzeAssignment(new Reporter(c), (ISimpleAssignmentOperation)c.Operation, keys),
-                        OperationKind.SimpleAssignment);
+                        c => AnalyzeAssignment(new Reporter(c), (IAssignmentOperation)c.Operation, keys),
+                        OperationKind.SimpleAssignment,
+                        OperationKind.CoalesceAssignment);
                 start.RegisterOperationAction(
                         c => AnalyzeInitializer(c, keys),
                         OperationKind.FieldInitializer,
@@ -278,10 +279,10 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>
-        /// A simple assignment to a marked property or field: in a statement, in an object
-        /// initializer or a <c>with</c>, and an attribute's <c>Name = "key"</c>.
+        /// A simple or <c>??=</c> assignment to a marked property or field: in a statement, in an
+        /// object initializer or a <c>with</c>, and an attribute's <c>Name = "key"</c>.
         /// </summary>
-        private static void AnalyzeAssignment(Reporter reporter, ISimpleAssignmentOperation assignment, ImmutableHashSet<string> keys)
+        private static void AnalyzeAssignment(Reporter reporter, IAssignmentOperation assignment, ImmutableHashSet<string> keys)
         {
             ISymbol target;
             ITypeSymbol receiver;
@@ -399,6 +400,22 @@ namespace LocalizationAnalyzer
             value = Unconverted(value);
             switch (value)
             {
+                // an arm of a ?: or a switch and a side of a ?? are each a key, as written:
+                // the one the compiler would fold away among them
+                case IConditionalOperation conditional when conditional.WhenFalse != null:
+                    CheckValue(reporter, conditional.WhenTrue, keys);
+                    CheckValue(reporter, conditional.WhenFalse, keys);
+                    return;
+                case ICoalesceOperation coalesce:
+                    CheckValue(reporter, coalesce.Value, keys);
+                    CheckValue(reporter, coalesce.WhenNull, keys);
+                    return;
+                case ISwitchExpressionOperation choice:
+                    foreach (var arm in choice.Arms)
+                    {
+                        CheckValue(reporter, arm.Value, keys);
+                    }
+                    return;
                 case IArrayCreationOperation array when array.Initializer != null:
                     CheckElements(reporter, array.Initializer.ElementValues, keys);
                     return;
@@ -665,6 +682,9 @@ namespace LocalizationAnalyzer
         }
 
         private static bool HasOwnWordsKeyAttribute(ISymbol symbol)
+            => CarriesWordsKeyAttribute(symbol) || RecordMarks.Twin(symbol) is ISymbol twin && CarriesWordsKeyAttribute(twin);
+
+        private static bool CarriesWordsKeyAttribute(ISymbol symbol)
         {
             foreach (var attribute in symbol.GetAttributes())
             {

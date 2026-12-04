@@ -104,9 +104,13 @@ to a marked parameter of a method, a constructor or an indexer: positional, name
 argument a `params` parameter gathers, and an extension method's receiver, which is its
 first argument. A constructor is one called by `new T(…)`, by a target-typed `new(…)` or by
 an attribute's `[Caption("…")]`; an indexer is read through `?[…]` too. An `out` parameter
-is passed by, since it receives rather than gives. Simple and `+=` assignments to a marked
-property or field, in a statement, an object initializer, a `with` or an attribute's
-`Name = value`, and, inside a method, to its own marked `ref` or `out` parameter. What a
+is passed by, since it receives rather than gives. Simple, `+=` and `??=` assignments to a
+marked property or field, in a statement, an object initializer, a `with` or an
+attribute's `Name = value`, and, inside a method, to its own marked parameter, by value,
+`ref` or `out`: it holds localized text for the whole of its method. A record's
+constructor parameter and the property of its name and type are one member, so a mark on
+either, `record R([Localized] string Title)` or `[property: Localized]`, is a mark on
+both. What a
 marked field, property or parameter is declared with: an initializer, and a parameter's
 default, checked where it is written and not at the calls that leave the argument out. A
 local function's and a lambda's own attributes, and their parameters' defaults, are no
@@ -128,8 +132,8 @@ array's field or property.
 localized value``, ``Parameter `title` of `Banner`'s constructor expects a localized
 value``, ``Parameter `label` of `Tips`'s indexer expects a localized value``,
 ``Property `ViewModel.Message` expects a localized value``, or the same for a field. An
-assignment through a `ref` or `out` parameter names the parameter and its method as an
-argument does, a local function's by its own name.
+assignment to a method's own parameter names the parameter and its method as an argument
+does, a local function's by its own name.
 
 **What a marked method returns.** A method marked `[return: Localized]` is where text
 becomes localized as often as where it is passed on: a renderer's `ToString()`, a join of
@@ -153,15 +157,24 @@ localized when both its arms are, a switch expression when every arm is, and `a 
 when both its sides are; each offending arm or side is reported on its own, so the one
 bad branch lights up and not the statement. A `throw` in an arm's or a side's place hands
 on nothing and is passed by. An assignment used as a value, `Show(s = text)` or the inner
-one of `a.Title = b.Title = text`, is the value assigned. A local
-carries no attribute, so it is traced: its initializer and every simple assignment to it
-must all be localized, and so must the parameter of each `out` argument that fills it. A
+one of `a.Title = b.Title = text`, is the value assigned, and `a ??= b` used as one is
+`a ?? b`. A local
+carries no attribute, so it is traced: its initializer and what every `=`, `+=` and `??=`
+assigns it must all be localized, and so must the parameter of each `out` argument that fills it. A
 marked `out` hands out localized text as a marked return does, so
 `if (TryGet(out var text)) Show(text);` passes. They are looked for in the block that
 declares the local, or, where no block does, in the expression body, the lambda or the
-top-level statements it lives in. A local with none of them in sight is not localized.
+top-level statements it lives in. A local with none of them in sight is not localized,
+and a local that is not is reported at each use.
 Anything else is not localized: a literal, an interpolation, a concatenation, an unmarked
 member, a name that does not resolve.
+
+**What is not looked at.** A deconstruction or a tuple assignment,
+`(a.Title, b.Title) = ("x", "y")`, neither its marked targets nor a traced local it
+fills. The receiver of a C# 14 extension block's member, which is no argument, where the
+classic `this` parameter's is. The parameter of an operator or a conversion. An attribute
+on a declaration of two fields or events is one attribute on each, and is reported for
+each, at the same place; a build shows it once.
 
 **Why.** Localized text and a raw string are both `string`, so the type system cannot keep
 them apart; the attribute says which seam wants which. The tracing exists so that
@@ -208,7 +221,12 @@ one a local holds, and flags the raw side alone, either side, both; passes a `th
 an arm of a `?:`, of a switch and after `??`, a marked `object` under `as`, an assignment
 used as an argument and a chained assignment, and flags the literal beside a `throw`, the
 unmarked operand of an `as`, and the literal of an assignment used as a value, once for
-each target a chained one fills. Each test compiles its own copy of the attribute.
+each target a chained one fills; checks `??=` to a marked property, passing it as a
+value of two localized sides, and flags a local that `??=` or `+=` fills with a literal;
+reports a raw local at each of its uses, two in one call among them; reads a record's
+marked parameter as its property's mark and `[property: Localized]` as its parameter's;
+and flags a literal assigned to a method's own marked value parameter. Each test compiles
+its own copy of the attribute.
 
 ## PTL002: `[WordsKey]`
 
@@ -219,7 +237,9 @@ files declare (*Where the words come from*).
 
 **The targets.** A parameter, property or field marked itself, or a parameter or property
 marked through a member it overrides or implements, at any remove: a class's indexer that
-implements `IWords`' is marked as that one is, without repeating the attribute. A generic
+implements `IWords`' is marked as that one is, without repeating the attribute. A record's
+constructor parameter and the property of its name and type are one member, so a mark on
+either, `record Item([WordsKey] string Key)` or `[property: WordsKey]`, is a mark on both. A generic
 method called as `Show<int>` implements as its definition, `Show<T>`. A public member
 implements an interface's for the type that declares it, and for the type the call is
 made on, which may implement the interface through a member it inherits: with
@@ -230,19 +250,25 @@ called on a `Base`. A field is marked by its own attribute only.
 to its parameter already, by name, by position or gathered into a `params` one. It checks
 the arguments of an invocation, of a creation, `new T(…)` or a target-typed `new(…)`, of
 an indexer (`words["key"]` and `words?["key"]`) and of an attribute's constructor; an
-attribute's `Name = "key"` and a simple assignment to a marked property or field, in a
-statement, an object initializer or a `with`; and what a marked field, property or
+attribute's `Name = "key"` and a simple or `??=` assignment to a marked property or field,
+in a statement, an object initializer or a `with`; and what a marked field, property or
 parameter is declared with, `[WordsKey] string Key = "key";` and a parameter's default.
 A local function's and a lambda's own attributes, and their parameters' defaults, are no
 operation the compiler hands a rule; they are read off the syntax and checked the same.
 The count indexer, `this[key, count]`, checks its key and not its count.
 
-**Arrays and defaults.** Where the value is an array or a collection expression, each
+**Arms, arrays and defaults.** An arm of a `?:` or of a switch expression and a side of a
+`??` are each a key, checked as written, the arm the compiler would fold away among them.
+Where the value is an array or a collection expression, each
 element is a key: a `params` parameter's arguments as gathered, `new[] { "a", "b" }` and
 `["a", "b"]` written out, and a marked `string[]`'s initializer. A spread, and an array
 built elsewhere, is left alone. A parameter's default is checked once, where it is
 written. A call that leaves the argument out is checked only when another assembly wrote
-the default, and is reported on the call, the code this build can change.
+the default, and is reported on the call, the code this build can change. A base
+constructor called without a `: base()` being written has no such code, and is passed by.
+So are a deconstruction's targets, and a collection expression into a type whose `Add`
+takes a marked key, where `new KeyList { "key" }` is checked: the compiler shows the rule
+no `Add` for it.
 
 **A constant key.** A compile-time constant string — a literal, a `const`, constants
 concatenated and folded — is checked exactly, and reported on the whole expression with
@@ -308,8 +334,11 @@ and a built element checked by its fixed start; a field's, a constant's and a
 property's initializer, an object initializer and a `with`; a local function's and a
 lambda's attributes, their type parameters' and parameters' attributes, and their marked
 defaults; an array handed to a marked `object`, and to a `params object[]`, passed over
-while the string beside it is checked; and a parenthesized key reported parentheses and
-all, a built one too.
+while the string beside it is checked; a parenthesized key reported parentheses and
+all, a built one too; an arm of a `?:` and of a switch, a side of a `??`, a folded arm and
+a built arm's fixed start, each checked on its own, and a `??=` to a marked property; and
+a record's marked parameter read as its property's mark, in a `with` and an initializer,
+and `[property: WordsKey]` as its parameter's, at a creation and at its default.
 
 ## The keys Words marks
 
@@ -608,7 +637,8 @@ PTL002's without its word on forms, since a reference may name one.
 **A rule of its own.** A library's words may name keys its host's file declares, constants
 above all, while its compilation sees its own file alone. It hands the host's file over
 too, as Sample-Shared does with a sample's `framework-words.ini`, or turns PTL003 off and
-keeps PTL002 on its code.
+keeps PTL002 on its code. A file handed to several projects is checked in each, so one
+wrong reference in it is reported once by every project that builds.
 
 **Tests.** `WordsIniReferenceTests`: a reference, a relative one, a constant, a selector
 and a named form pass on what is declared, in the default and in a translation; an
@@ -699,12 +729,11 @@ may fill a marked backing field without a warning, which it draws today. An assi
 `set => field = "raw: " + value;` is reported. A backing field declared by hand passes its
 getter when it is marked itself.
 
-**What the check needs read.** Two shapes a getter and an iterator lean on, which the rule
-does not read today. `??=` is an assignment: to a marked target its right side is
-checked, as `=`'s is, and used as a value it is `a ?? b`, so a lazy
-`get => field ??= Words.Known[key];` passes and `vm.Title ??= "raw"` is reported. A
-`foreach` variable over a marked array or collection is one of its texts, so
-`foreach (var line in Lines) yield return line;` passes.
+**What the check needs read.** One shape an iterator leans on, which the rule does not
+read today: a `foreach` variable over a marked array or collection is one of its texts, so
+`foreach (var line in Lines) yield return line;` passes. `??=` is read already (*What
+counts as localized*), so a lazy `get => field ??= Words.Known[key];` passes once `field`
+is the property's text.
 
 **The messages**, both PTL001, name the way out: ``The return of method `Title` expects a
 localized value, or a mark that says `Origin = true` `` and ``The getter of property
@@ -754,8 +783,7 @@ not; an unmarked implementation and an unmarked override answer to the member's 
 plain and origin, a mark of their own first, and a read of one counts as localized;
 `field` and `value` pass inside a marked property's accessors, and a raw assignment to
 `field` is flagged; a marked `out` is checked where it is assigned and where it is handed
-on, an origin one in neither; `??=` to a marked target is checked, and a lazy getter's
-passes; a `foreach` variable over a marked array is localized; `Origin` on a value
+on, an origin one in neither; a lazy getter's `field ??=` passes; a `foreach` variable over a marked array is localized; `Origin` on a value
 parameter or a field changes nothing. The test of a constant alone goes, and the tests
 whose stand-ins return literals mark them origins.
 
