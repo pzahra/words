@@ -151,13 +151,21 @@ made on, which may implement the interface through a member it inherits: with
 `Derived : Base, IKeyed`, `Base.Show` is marked when called on a `Derived` and not when
 called on a `Base`. A field is marked by its own attribute only.
 
-**The call shapes.** The arguments of an invocation, of `new T(…)` with an argument list,
-of an indexer (`words["key"]` and `words?["key"]`) and of an attribute's constructor,
-each bound to its parameter by name, by position, or, from a `params` parameter's
-position on, to that parameter; an attribute's `Name = "key"`, as an assignment to that
-property or field; and a simple assignment to a marked property or field, in a statement
-or an object initializer. The count indexer, `this[key, count]`, checks its key and not
-its count.
+**The call shapes.** PTL002 reads the compiler's operations, where each argument is bound
+to its parameter already, by name, by position or gathered into a `params` one. It checks
+the arguments of an invocation, of a creation, `new T(…)` or a target-typed `new(…)`, of
+an indexer (`words["key"]` and `words?["key"]`) and of an attribute's constructor; an
+attribute's `Name = "key"` and a simple assignment to a marked property or field, in a
+statement, an object initializer or a `with`; and what a marked field, property or
+parameter is declared with, `[WordsKey] string Key = "key";` and a parameter's default.
+The count indexer, `this[key, count]`, checks its key and not its count.
+
+**Arrays and defaults.** Where the value is an array or a collection expression, each
+element is a key: a `params` parameter's arguments as gathered, `new[] { "a", "b" }` and
+`["a", "b"]` written out, and a marked `string[]`'s initializer. A spread, and an array
+built elsewhere, is left alone. A parameter's default is checked once, where it is
+written. A call that leaves the argument out is checked only when another assembly wrote
+the default, and is reported on the call, the code this build can change.
 
 **A constant key.** A compile-time constant string — a literal, a `const`, constants
 concatenated and folded — is checked exactly, and reported on the whole expression with
@@ -213,6 +221,13 @@ the interface member, the inherited one only on the type that implements; `""` i
 reported; an `object` key checks only strings; an attribute's constructor and named
 arguments are checked; `हिंदी.शब्द` and `café` are keys and `हिंदी.नहीं` an unknown one,
 while a decomposed `café`, an emoji and a leading combining mark are no key names.
+`WordsKeyOperationTests` checks the shapes only operations show: a target-typed `new`; a
+default, an indexer's too, reported once where it is written and not on the calls that
+leave it out; a default another assembly writes, reported on the call and on the
+creation; the elements of a `params` call, of an explicit array, of a collection
+expression and of a marked array's initializer, a spread and a built array passed over
+and a built element checked by its fixed start; and a field's, a constant's and a
+property's initializer, an object initializer and a `with`.
 
 ## The keys Words marks
 
@@ -518,23 +533,6 @@ value is read as the runtime joins it, a reference on a continuation line, after
 collapsed escape and split across a `_` continuation each reported where written; a key
 another file declares is known; with PTL003 turned off PTL002 still reports; and a file
 named otherwise is not read.
-
-## PTL002 by operations
-
-*Planned, not built.*
-
-PTL002 walks syntax, and misses four shapes:
-
-- a target-typed `new("x")`, which is no `ObjectCreationExpression`;
-- an omitted argument whose default is a key;
-- an explicit `params` array, or a collection expression, whose elements are never
-  looked at;
-- a marked field's or property's initializer, `[WordsKey] string Key = "x";`, which is
-  no assignment.
-
-Roslyn's operation tree sees all four: an argument operation for a default and for a
-`params` array, and initializers as operations of their own. Walking operations instead
-of syntax covers them in one pass.
 
 ## Faster prefix and marker lookups
 

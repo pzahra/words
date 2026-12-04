@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -20,8 +18,9 @@ namespace LocalizationAnalyzer
     /// side): this validates the key side. Keys are read from the <c>*words.ini</c> files
     /// made available to the compilation as AdditionalFiles; when none are present the
     /// analyzer stays silent. Only constant strings are checked — runtime expressions are
-    /// left alone. Method, constructor, indexer and attribute arguments and property/field
-    /// assignments are covered. A member that overrides or implements a marked one counts
+    /// left alone, but for their fixed start. Method, constructor, indexer and attribute
+    /// arguments, property/field assignments and the initializers of fields, properties
+    /// and parameters are covered, each as the compiler's operation for it. A member that overrides or implements a marked one counts
     /// as marked, so an <c>IWords</c> implementation need not repeat the attribute. In the
     /// files themselves, each reference (<c>{&gt;key}</c>), constant (<c>{$name}</c>) and
     /// selector (<c>{0#word}</c>) a rendered value holds is checked where it is written, under
@@ -129,8 +128,8 @@ namespace LocalizationAnalyzer
 
         /// <summary>
         /// Reads the <c>*words.ini</c> AdditionalFiles once per compilation, then (only if any keys were
-        /// found) registers callbacks for invocations, object creations, element accesses (indexers,
-        /// <c>?[...]</c> included), attributes, and assignments, and for each of the files themselves.
+        /// found) registers callbacks for invocations, object creations (an attribute's among them),
+        /// indexer references, assignments and initializers, and for each of the files themselves.
         /// </summary>
         /// <param name="context">The analysis context to register callbacks on.</param>
         public override void Initialize(AnalysisContext context)
@@ -148,14 +147,24 @@ namespace LocalizationAnalyzer
                     return;
                 }
 
-                start.RegisterSyntaxNodeAction(c => AnalyzeInvocation(c, keys), SyntaxKind.InvocationExpression);
-                start.RegisterSyntaxNodeAction(c => AnalyzeObjectCreation(c, keys), SyntaxKind.ObjectCreationExpression);
-                start.RegisterSyntaxNodeAction(
-                        c => AnalyzeElementAccess(c, keys),
-                        SyntaxKind.ElementAccessExpression,
-                        SyntaxKind.ElementBindingExpression);
-                start.RegisterSyntaxNodeAction(c => AnalyzeAttribute(c, keys), SyntaxKind.Attribute);
-                start.RegisterSyntaxNodeAction(c => AnalyzeAssignment(c, keys), SyntaxKind.SimpleAssignmentExpression);
+                // the compiler's operations rather than its syntax: an argument is bound to its
+                // parameter already, a default and a params array among them, an attribute is a
+                // creation with assignments, and an initializer is an operation of its own
+                start.RegisterOperationAction(
+                        c => AnalyzeArguments(c, ((IInvocationOperation)c.Operation).Arguments, keys, ((IInvocationOperation)c.Operation).Instance?.Type),
+                        OperationKind.Invocation);
+                start.RegisterOperationAction(
+                        c => AnalyzeArguments(c, ((IObjectCreationOperation)c.Operation).Arguments, keys, null),
+                        OperationKind.ObjectCreation);
+                start.RegisterOperationAction(
+                        c => AnalyzeArguments(c, ((IPropertyReferenceOperation)c.Operation).Arguments, keys, ((IPropertyReferenceOperation)c.Operation).Instance?.Type),
+                        OperationKind.PropertyReference);
+                start.RegisterOperationAction(c => AnalyzeAssignment(c, keys), OperationKind.SimpleAssignment);
+                start.RegisterOperationAction(
+                        c => AnalyzeInitializer(c, keys),
+                        OperationKind.FieldInitializer,
+                        OperationKind.PropertyInitializer,
+                        OperationKind.ParameterInitializer);
                 start.RegisterAdditionalFileAction(c => AnalyzeIni(c, words));
             });
         }
@@ -221,156 +230,129 @@ namespace LocalizationAnalyzer
                 : null;
         }
 
-        private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
+        /// <summary>
+        /// A call's, a creation's or an indexer's arguments, each bound to its parameter by the
+        /// compiler: by name, by position, or gathered into a <c>params</c> one. An argument left
+        /// out reads its parameter's default, which is checked where it is written when this
+        /// compilation writes it (<see cref="AnalyzeInitializer"/>), and here, on the call, when
+        /// another assembly does.
+        /// </summary>
+        private static void AnalyzeArguments(
+                OperationAnalysisContext context,
+                ImmutableArray<IArgumentOperation> arguments,
+                ImmutableHashSet<string> keys,
+                ITypeSymbol receiver)
         {
-            var invocation = (InvocationExpressionSyntax)context.Node;
-            if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol method)
+            foreach (var argument in arguments)
             {
-                AnalyzeArguments(context, method.Parameters, invocation.ArgumentList.Arguments, keys, ReceiverType(context, invocation));
+                var parameter = argument.Parameter;
+                if (parameter is null || !HasWordsKeyAttribute(parameter, receiver))
+                {
+                    continue;
+                }
+                if (argument.ArgumentKind == ArgumentKind.DefaultValue
+                        && SymbolEqualityComparer.Default.Equals(parameter.ContainingAssembly, context.Compilation.Assembly))
+                {
+                    continue;
+                }
+                CheckValue(context, argument.Value, keys);
             }
         }
 
-        private static void AnalyzeObjectCreation(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
+        /// <summary>
+        /// A simple assignment to a marked property or field: in a statement, in an object
+        /// initializer or a <c>with</c>, and an attribute's <c>Name = "key"</c>.
+        /// </summary>
+        private static void AnalyzeAssignment(OperationAnalysisContext context, ImmutableHashSet<string> keys)
         {
-            var creation = (ObjectCreationExpressionSyntax)context.Node;
-            if (creation.ArgumentList != null
-                    && context.SemanticModel.GetSymbolInfo(creation, context.CancellationToken).Symbol is IMethodSymbol ctor)
+            var assignment = (ISimpleAssignmentOperation)context.Operation;
+            ISymbol target;
+            ITypeSymbol receiver;
+            switch (assignment.Target)
             {
-                AnalyzeArguments(context, ctor.Parameters, creation.ArgumentList.Arguments, keys);
-            }
-        }
-
-        /// <summary><c>words["key"]</c> and <c>words?["key"]</c>: an indexer's bracketed arguments, as a method's.</summary>
-        private static void AnalyzeElementAccess(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
-        {
-            BracketedArgumentListSyntax argumentList;
-            switch (context.Node)
-            {
-                case ElementAccessExpressionSyntax access:
-                    argumentList = access.ArgumentList;
+                case IPropertyReferenceOperation property:
+                    target = property.Property;
+                    receiver = property.Instance?.Type;
                     break;
-                case ElementBindingExpressionSyntax binding:
-                    argumentList = binding.ArgumentList;
+                case IFieldReferenceOperation field:
+                    target = field.Field;
+                    receiver = null;
                     break;
                 default:
                     return;
             }
 
-            if (context.SemanticModel.GetSymbolInfo(context.Node, context.CancellationToken).Symbol is IPropertySymbol property
-                    && property.IsIndexer)
+            if (HasWordsKeyAttribute(target, receiver))
             {
-                AnalyzeArguments(context, property.Parameters, argumentList.Arguments, keys, ReceiverType(context, context.Node));
+                CheckValue(context, assignment.Value, keys);
             }
         }
 
         /// <summary>
-        /// <c>[Words("key")]</c>: an attribute's constructor arguments, as a method's, and its
-        /// <c>Name = "key"</c> arguments, as assignments to that property or field.
+        /// What a marked field, property or parameter is declared with:
+        /// <c>[WordsKey] string Key = "key";</c>, and a parameter's default.
         /// </summary>
-        private static void AnalyzeAttribute(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
+        private static void AnalyzeInitializer(OperationAnalysisContext context, ImmutableHashSet<string> keys)
         {
-            var attribute = (AttributeSyntax)context.Node;
-            if (attribute.ArgumentList is null
-                    || !(context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol is IMethodSymbol ctor))
+            var marked = false;
+            IOperation value;
+            switch (context.Operation)
             {
-                return;
-            }
-
-            var arguments = attribute.ArgumentList.Arguments;
-            for (var argIdx = 0; argIdx < arguments.Count; argIdx++)
-            {
-                var argument = arguments[argIdx];
-                if (argument.NameEquals is NameEqualsSyntax nameEquals)
-                {
-                    var member = context.SemanticModel.GetSymbolInfo(nameEquals.Name, context.CancellationToken).Symbol;
-                    if ((member is IPropertySymbol || member is IFieldSymbol) && HasWordsKeyAttribute(member))
+                case IFieldInitializerOperation fields:
+                    value = fields.Value;
+                    foreach (var field in fields.InitializedFields)
                     {
-                        CheckExpression(context, argument.Expression, keys);
+                        marked |= HasWordsKeyAttribute(field);
                     }
-                    continue;
-                }
-
-                var parameter = ParameterFor(ctor.Parameters, argIdx, argument.NameColon);
-                if (parameter != null && HasWordsKeyAttribute(parameter))
-                {
-                    CheckExpression(context, argument.Expression, keys);
-                }
-            }
-        }
-
-        private static void AnalyzeAssignment(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> keys)
-        {
-            var assignment = (AssignmentExpressionSyntax)context.Node;
-            var target = context.SemanticModel.GetSymbolInfo(assignment.Left, context.CancellationToken).Symbol;
-
-            if ((target is IPropertySymbol || target is IFieldSymbol) && HasWordsKeyAttribute(target, ReceiverType(context, assignment.Left)))
-            {
-                CheckExpression(context, assignment.Right, keys);
-            }
-        }
-
-        /// <summary>Maps each argument to its parameter (named, positional, params) and checks [WordsKey] ones.</summary>
-        private static void AnalyzeArguments(
-                SyntaxNodeAnalysisContext context,
-                ImmutableArray<IParameterSymbol> parameters,
-                SeparatedSyntaxList<ArgumentSyntax> arguments,
-                ImmutableHashSet<string> keys,
-                ITypeSymbol receiver = null)
-        {
-            for (var argIdx = 0; argIdx < arguments.Count; argIdx++)
-            {
-                var argument = arguments[argIdx];
-                var parameter = ParameterFor(parameters, argIdx, argument.NameColon);
-                if (parameter != null && HasWordsKeyAttribute(parameter, receiver))
-                {
-                    CheckExpression(context, argument.Expression, keys);
-                }
-            }
-        }
-
-        /// <summary>
-        /// The parameter the argument at <paramref name="argIdx"/> binds to: by name if it is named,
-        /// else by position, every argument from a <c>params</c> parameter's position on binding to it;
-        /// <see langword="null"/> if none does.
-        /// </summary>
-        private static IParameterSymbol ParameterFor(
-                ImmutableArray<IParameterSymbol> parameters,
-                int argIdx,
-                NameColonSyntax nameColon)
-        {
-            if (nameColon != null)
-            {
-                foreach (var p in parameters)
-                {
-                    if (p.Name == nameColon.Name.Identifier.ValueText)
+                    break;
+                case IPropertyInitializerOperation properties:
+                    value = properties.Value;
+                    foreach (var property in properties.InitializedProperties)
                     {
-                        return p;
+                        marked |= HasWordsKeyAttribute(property);
                     }
-                }
-                return null;
+                    break;
+                case IParameterInitializerOperation parameter:
+                    value = parameter.Value;
+                    marked = HasWordsKeyAttribute(parameter.Parameter);
+                    break;
+                default:
+                    return;
             }
 
-            var variadicIndex = parameters.Length >= 1 && parameters[parameters.Length - 1].IsParams
-                ? parameters.Length - 1
-                : int.MaxValue;
-            if (argIdx > variadicIndex)
+            if (marked)
             {
-                return parameters[variadicIndex];
+                CheckValue(context, value, keys);
             }
-            return argIdx < parameters.Length ? parameters[argIdx] : null;
         }
 
         /// <summary>
-        /// Validates the expression bound to a <c>[WordsKey]</c> target. A compile-time-constant string is
-        /// checked exactly. A dynamically-built string (concatenation/interpolation) can't be resolved, so
-        /// it is only flagged when a determinable leading literal prefix matches no declared key.
+        /// Validates the value bound to a <c>[WordsKey]</c> target. An array's or a collection
+        /// expression's elements are each a key, as a <c>params</c> parameter gathers them or as
+        /// written out. A compile-time-constant string is checked exactly. A dynamically-built string
+        /// (concatenation/interpolation) can't be resolved, so it is only flagged when a determinable
+        /// leading literal prefix matches no declared key.
         /// </summary>
-        private static void CheckExpression(
-                SyntaxNodeAnalysisContext context,
-                ExpressionSyntax expression,
-                ImmutableHashSet<string> keys)
+        private static void CheckValue(OperationAnalysisContext context, IOperation value, ImmutableHashSet<string> keys)
         {
-            var constant = context.SemanticModel.GetConstantValue(expression, context.CancellationToken);
+            value = Unconverted(value);
+            switch (value)
+            {
+                case IArrayCreationOperation array when array.Initializer != null:
+                    CheckElements(context, array.Initializer.ElementValues, keys);
+                    return;
+                case IArrayInitializerOperation initializer:
+                    CheckElements(context, initializer.ElementValues, keys);
+                    return;
+                case ICollectionExpressionOperation collection:
+                    CheckElements(context, collection.Elements, keys);
+                    return;
+                case ISpreadOperation _:
+                    // a spread brings in a collection made elsewhere
+                    return;
+            }
+
+            var constant = value.ConstantValue;
             if (constant.HasValue && constant.Value is string key)
             {
                 // "" names no key on purpose: an inline or markup extension takes it to mean nothing
@@ -380,11 +362,11 @@ namespace LocalizationAnalyzer
                 }
                 if (!WordsIniKeys.IsKeyName(key))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(InvalidKeyDiagnostic, expression.GetLocation(), key));
+                    context.ReportDiagnostic(Diagnostic.Create(InvalidKeyDiagnostic, value.Syntax.GetLocation(), key));
                 }
                 else if (!keys.Contains(key))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(UnknownKeyDiagnostic, expression.GetLocation(), key));
+                    context.ReportDiagnostic(Diagnostic.Create(UnknownKeyDiagnostic, value.Syntax.GetLocation(), key));
                 }
                 return;
             }
@@ -392,14 +374,41 @@ namespace LocalizationAnalyzer
             // Not constant: built at runtime. Don't flag the value itself (we can't know it), but if there
             // is a fixed leading segment that no key name can start with, or that matches no key at all,
             // that prefix is probably wrong.
-            var prefix = LeadingLiteralPrefix(context.SemanticModel, expression, context.CancellationToken);
+            var prefix = LeadingLiteralPrefix(value);
             if (prefix.Length > 0 && !WordsIniKeys.CouldStartKeyName(prefix))
             {
-                context.ReportDiagnostic(Diagnostic.Create(InvalidKeyDiagnostic, expression.GetLocation(), prefix));
+                context.ReportDiagnostic(Diagnostic.Create(InvalidKeyDiagnostic, value.Syntax.GetLocation(), prefix));
             }
             else if (prefix.Length > 0 && !AnyKeyStartsWith(keys, prefix))
             {
-                context.ReportDiagnostic(Diagnostic.Create(UnknownKeyPrefixDiagnostic, expression.GetLocation(), prefix));
+                context.ReportDiagnostic(Diagnostic.Create(UnknownKeyPrefixDiagnostic, value.Syntax.GetLocation(), prefix));
+            }
+        }
+
+        private static void CheckElements(OperationAnalysisContext context, ImmutableArray<IOperation> elements, ImmutableHashSet<string> keys)
+        {
+            foreach (var element in elements)
+            {
+                CheckValue(context, element, keys);
+            }
+        }
+
+        /// <summary>The value under the conversions the compiler put around it, as a string handed to an <c>object</c> has one.</summary>
+        private static IOperation Unconverted(IOperation value)
+        {
+            while (true)
+            {
+                switch (value)
+                {
+                    case IConversionOperation conversion when conversion.IsImplicit:
+                        value = conversion.Operand;
+                        continue;
+                    case IParenthesizedOperation parenthesized:
+                        value = parenthesized.Operand;
+                        continue;
+                    default:
+                        return value;
+                }
             }
         }
 
@@ -408,38 +417,36 @@ namespace LocalizationAnalyzer
         /// Handles a string concatenation whose left side is constant and a leading run of interpolated
         /// string text; anything more involved yields "" (skipped) to keep the heuristic simple.
         /// </summary>
-        private static string LeadingLiteralPrefix(
-                SemanticModel semanticModel,
-                ExpressionSyntax expression,
-                System.Threading.CancellationToken cancellationToken)
+        private static string LeadingLiteralPrefix(IOperation value)
         {
-            switch (expression)
+            value = Unconverted(value);
+            var constant = value.ConstantValue;
+            if (constant.HasValue)
             {
-                case ParenthesizedExpressionSyntax parenthesized:
-                    return LeadingLiteralPrefix(semanticModel, parenthesized.Expression, cancellationToken);
+                return constant.Value as string ?? string.Empty;
+            }
 
-                case LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.StringLiteralExpression):
-                    return literal.Token.ValueText;
-
-                case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.AddExpression):
+            switch (value)
+            {
+                case IBinaryOperation binary when binary.OperatorKind == BinaryOperatorKind.Add:
                     {
-                        var leftConstant = semanticModel.GetConstantValue(binary.Left, cancellationToken);
-                        if (leftConstant.HasValue && leftConstant.Value is string leftText)
+                        var left = Unconverted(binary.LeftOperand).ConstantValue;
+                        if (left.HasValue && left.Value is string leftText)
                         {
                             // Whole left side is constant — keep folding into the right.
-                            return leftText + LeadingLiteralPrefix(semanticModel, binary.Right, cancellationToken);
+                            return leftText + LeadingLiteralPrefix(binary.RightOperand);
                         }
-                        return LeadingLiteralPrefix(semanticModel, binary.Left, cancellationToken);
+                        return LeadingLiteralPrefix(binary.LeftOperand);
                     }
 
-                case InterpolatedStringExpressionSyntax interpolated:
+                case IInterpolatedStringOperation interpolated:
                     {
                         var builder = new StringBuilder();
-                        foreach (var content in interpolated.Contents)
+                        foreach (var part in interpolated.Parts)
                         {
-                            if (content is InterpolatedStringTextSyntax text)
+                            if (part is IInterpolatedStringTextOperation text && text.Text.ConstantValue.Value is string written)
                             {
-                                builder.Append(text.TextToken.ValueText);
+                                builder.Append(written);
                             }
                             else
                             {
@@ -464,23 +471,6 @@ namespace LocalizationAnalyzer
                 }
             }
             return false;
-        }
-
-        /// <summary>
-        /// The type of the instance a call, indexer or member reference is made on, which may implement
-        /// an interface through a member it inherits; <see langword="null"/> for a static one.
-        /// </summary>
-        private static ITypeSymbol ReceiverType(SyntaxNodeAnalysisContext context, SyntaxNode node)
-        {
-            switch (context.SemanticModel.GetOperation(node, context.CancellationToken))
-            {
-                case IInvocationOperation invocation:
-                    return invocation.Instance?.Type;
-                case IPropertyReferenceOperation property:
-                    return property.Instance?.Type;
-                default:
-                    return null;
-            }
         }
 
         /// <summary>
