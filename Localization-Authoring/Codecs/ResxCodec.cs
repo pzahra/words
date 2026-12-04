@@ -18,7 +18,7 @@ namespace PatTech.Localization.Authoring.Codecs {
 	/// </summary>
 	public sealed class ResxCodec : IWordsImporter, IWordsExporter {
 		/// <summary>The manifest name of the format's words.</summary>
-		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.resx.words.ini";
+		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.resx-words.ini";
 		private const string Extension = ".resx";
 
 		/// <inheritdoc/>

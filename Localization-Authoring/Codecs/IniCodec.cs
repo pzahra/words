@@ -8,7 +8,7 @@ namespace PatTech.Localization.Authoring.Codecs {
 	/// </summary>
 	public sealed class IniCodec : IWordsImporter, IWordsExporter {
 		/// <summary>The manifest name of the format's words.</summary>
-		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.ini.words.ini";
+		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.ini-words.ini";
 
 		/// <inheritdoc/>
 		public WordsFormatInfo Info { get; } = new("ini", [".ini"], WordsFeatures.All);

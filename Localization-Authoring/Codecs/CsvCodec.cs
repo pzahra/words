@@ -24,7 +24,7 @@ namespace PatTech.Localization.Authoring.Codecs {
 	/// </param>
 	public sealed class CsvCodec(CultureInfo? culture = null) : IWordsImporter, IWordsExporter {
 		/// <summary>The manifest name of the format's words.</summary>
-		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.csv.words.ini";
+		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.csv-words.ini";
 		/// <summary>The schema's option saying whether the first row is a header.</summary>
 		public const string HeaderOption = "ColNameHeader";
 		/// <summary>The schema's option naming the delimiter: <c>CSVDelimited</c>, <c>TabDelimited</c>, <c>Delimited(;)</c>.</summary>

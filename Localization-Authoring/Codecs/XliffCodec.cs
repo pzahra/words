@@ -24,7 +24,7 @@ namespace PatTech.Localization.Authoring.Codecs {
 	/// </summary>
 	public sealed class XliffCodec : IWordsImporter, IWordsExporter {
 		/// <summary>The manifest name of the format's words.</summary>
-		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.xliff.words.ini";
+		public const string WordsResource = "PatTech.Localization.Authoring.Codecs.xliff-words.ini";
 		/// <summary>
 		///     The option naming the <c>source-language</c> an export declares. Unset,
 		///     it is the file's default language (<see cref="WordsFile.DefaultLanguage"/>),
