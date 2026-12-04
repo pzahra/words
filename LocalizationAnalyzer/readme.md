@@ -22,7 +22,7 @@ WriteLocal("hello");                      // PTL001, straight to jail
 static void WriteLocal([Localized] string message) { ... }
 ```
 
-It looks through parentheses, `await`, casts, `!`, conditionals, and switch
+It looks through parentheses, `await`, casts, `!`, `?.`, `??`, conditionals, and switch
 expressions, and flags only the arms that misbehave. `null`, `default`, `""` and
 `string.Empty` go through untouched: no text at all isn't text you forgot to translate.
 

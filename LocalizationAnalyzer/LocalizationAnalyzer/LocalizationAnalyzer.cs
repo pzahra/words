@@ -536,6 +536,34 @@ namespace LocalizationAnalyzer
                         }
                         break;
                     }
+                // a ?? b hands on one side or the other: each is looked into as an arm of a ?: is
+                case BinaryExpressionSyntax coalesce when coalesce.IsKind(SyntaxKind.CoalesceExpression):
+                    foreach (var node in FindLocalizationErrors(semanticModel, coalesce.Left, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    foreach (var node in FindLocalizationErrors(semanticModel, coalesce.Right, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    break;
+                // as is looked through as a cast is
+                case BinaryExpressionSyntax retyped when retyped.IsKind(SyntaxKind.AsExpression):
+                    foreach (var node in FindLocalizationErrors(semanticModel, retyped.Left, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    break;
+                // an assignment used as a value is the value assigned
+                case AssignmentExpressionSyntax assigned when assigned.IsKind(SyntaxKind.SimpleAssignmentExpression):
+                    foreach (var node in FindLocalizationErrors(semanticModel, assigned.Right, cancellationToken, visited))
+                    {
+                        yield return node;
+                    }
+                    break;
+                // a throw in a value's place hands on nothing
+                case ThrowExpressionSyntax _:
+                    break;
                 // an array's or a collection's elements are each a text: the raw one lights up, not the lot
                 case BaseObjectCreationExpressionSyntax creation when IsGatheredCollection(semanticModel, creation, cancellationToken):
                     if (creation.Initializer != null)
@@ -769,7 +797,28 @@ namespace LocalizationAnalyzer
                         return !MethodReturnsLocalized(symbol.ReducedFrom ?? symbol);
                     }
                 case ConditionalAccessExpressionSyntax conditional:
+                    // x?[0] on an array has no indexer to mark: its element is as localized as it is
+                    if (conditional.WhenNotNull is ElementBindingExpressionSyntax index
+                            && semanticModel.GetSymbolInfo(index, cancellationToken).Symbol is null)
+                    {
+                        return !(semanticModel.GetTypeInfo(conditional.Expression, cancellationToken).Type is IArrayTypeSymbol)
+                            || IsLocalizationError(semanticModel, conditional.Expression, cancellationToken, visited);
+                    }
                     return IsLocalizationError(semanticModel, conditional.WhenNotNull, cancellationToken, visited);
+                // what follows a ?. : the member or the indexer it reads
+                case MemberBindingExpressionSyntax member:
+                    return !(semanticModel.GetSymbolInfo(member, cancellationToken).Symbol is ISymbol read) || !SymbolIsLocalized(read);
+                case ElementBindingExpressionSyntax element:
+                    return !(semanticModel.GetSymbolInfo(element, cancellationToken).Symbol is ISymbol indexer) || !SymbolIsLocalized(indexer);
+                case BinaryExpressionSyntax coalesce when coalesce.IsKind(SyntaxKind.CoalesceExpression):
+                    return IsLocalizationError(semanticModel, coalesce.Left, cancellationToken, visited)
+                        || IsLocalizationError(semanticModel, coalesce.Right, cancellationToken, visited);
+                case BinaryExpressionSyntax retyped when retyped.IsKind(SyntaxKind.AsExpression):
+                    return IsLocalizationError(semanticModel, retyped.Left, cancellationToken, visited);
+                case AssignmentExpressionSyntax assigned when assigned.IsKind(SyntaxKind.SimpleAssignmentExpression):
+                    return IsLocalizationError(semanticModel, assigned.Right, cancellationToken, visited);
+                case ThrowExpressionSyntax _:
+                    return false;
                 case ConditionalExpressionSyntax conditional:
                     return IsLocalizationError(semanticModel, conditional.WhenTrue, cancellationToken, visited)
                         || IsLocalizationError(semanticModel, conditional.WhenFalse, cancellationToken, visited);

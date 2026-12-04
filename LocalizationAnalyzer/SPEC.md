@@ -144,19 +144,24 @@ mark, not to the method's around it. A marked property's getter is taken at its 
 **What counts as localized.** An expression that reads a marked member — a name, a member
 access, or an indexer marked as Core's are — or calls a method marked
 `[return: Localized]`, an extension method by its definition; looked at through
-parentheses, `await`, `?.`, a cast and `!`, the arm under a cast or a `!` reported on its
-own as under parentheses. `null`, `default`, `""` and `string.Empty` are no text, not text
+parentheses, `await`, a cast, `as` and `!`, the arm under a cast, an `as` or a `!` reported
+on its own as under parentheses. A `?.` is what is read after it, in each of its forms:
+`x?.Title`, `x?[key]`, `x?.A?.Title`, `x?.Get()`. `null`, `default`, `""` and `string.Empty` are no text, not text
 left unlocalized, so a marked member may be handed any of them and nothing is reported;
-the framework's other empties, a static `Empty` under `System`, are the same. A `?:` is localized when both its arms are, and a switch
-expression when every arm is; at the top of the expression each offending arm is
-reported on its own, so the one bad branch lights up and not the statement. A local
+the framework's other empties, a static `Empty` under `System`, are the same. A `?:` is
+localized when both its arms are, a switch expression when every arm is, and `a ?? b`
+when both its sides are; each offending arm or side is reported on its own, so the one
+bad branch lights up and not the statement. A `throw` in an arm's or a side's place hands
+on nothing and is passed by. An assignment used as a value, `Show(s = text)` or the inner
+one of `a.Title = b.Title = text`, is the value assigned. A local
 carries no attribute, so it is traced: its initializer and every simple assignment to it
 must all be localized, and so must the parameter of each `out` argument that fills it. A
 marked `out` hands out localized text as a marked return does, so
 `if (TryGet(out var text)) Show(text);` passes. They are looked for in the block that
 declares the local, or, where no block does, in the expression body, the lambda or the
-top-level statements it lives in. A local with none of them in sight is not localized. Anything else is not localized: a literal, an interpolation, a
-concatenation, an unmarked member, a name that does not resolve.
+top-level statements it lives in. A local with none of them in sight is not localized.
+Anything else is not localized: a literal, an interpolation, a concatenation, an unmarked
+member, a name that does not resolve.
 
 **Why.** Localized text and a raw string are both `string`, so the type system cannot keep
 them apart; the attribute says which seam wants which. The tracing exists so that
@@ -196,8 +201,14 @@ a literal an extension method's marked receiver is called on. Of a marked method
 returns it flags a literal, a `const`, a folded concatenation, the literal arm of a `?:`
 and a marked local function's literal, and passes an unmarked call, a join, an
 interpolation, a marked call, `""`, an unmarked method's literal, a marked property's
-getter and a lambda inside a marked method. Each test compiles its own copy of the
-attribute.
+getter and a lambda inside a marked method. `LocalizedReadingTests` passes a marked member read
+through `?.` in each form, a marked indexer and a marked array's element among them, and
+flags an unmarked one whole; passes `a ?? b` of two localized sides, a chain of three and
+one a local holds, and flags the raw side alone, either side, both; passes a `throw` in
+an arm of a `?:`, of a switch and after `??`, a marked `object` under `as`, an assignment
+used as an argument and a chained assignment, and flags the literal beside a `throw`, the
+unmarked operand of an `as`, and the literal of an assignment used as a value, once for
+each target a chained one fills. Each test compiles its own copy of the attribute.
 
 ## PTL002: `[WordsKey]`
 

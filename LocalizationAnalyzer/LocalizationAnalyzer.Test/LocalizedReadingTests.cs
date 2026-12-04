@@ -1,0 +1,150 @@
+using Microsoft.CodeAnalysis.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Threading.Tasks;
+using VerifyCS = LocalizationAnalyzer.Test.CSharpAnalyzerVerifier<
+    LocalizationAnalyzer.LocalizationAnalyzer>;
+
+namespace LocalizationAnalyzer.Test
+{
+    /// <summary>
+    /// PTL001's reading of a value (SPEC: PTL001, What counts as localized): the shapes that
+    /// hand a text on and add none of their own, so the text under them is what is judged.
+    /// </summary>
+    [TestClass]
+    public class LocalizedReadingTests
+    {
+        private const string Shared = @"
+namespace PatTech.Localization
+{
+    [System.AttributeUsage(
+        System.AttributeTargets.Parameter
+        | System.AttributeTargets.ReturnValue
+        | System.AttributeTargets.Property
+        | System.AttributeTargets.Field,
+        AllowMultiple = false)]
+    public class LocalizedAttribute : System.Attribute { }
+}
+
+public static class Source
+{
+    [return: PatTech.Localization.Localized] public static string Text() => string.Concat(""built"", "" up"");
+    public static string Raw() => string.Concat(""not"", "" marked"");
+}
+
+public class Vm
+{
+    [PatTech.Localization.Localized] public string Title { get; set; }
+    [PatTech.Localization.Localized] public string Caption { get; set; }
+    public string Raw { get; set; }
+    [PatTech.Localization.Localized] public string this[string key] => Source.Text();
+    public string this[int index] => Source.Raw();
+    public Vm Inner { get; set; }
+    [PatTech.Localization.Localized] public string[] Lines;
+    public string[] RawLines;
+    [PatTech.Localization.Localized] public object Boxed;
+    public object RawBoxed;
+    [return: PatTech.Localization.Localized] public string Get() => Source.Text();
+    public string GetRaw() => Source.Raw();
+}
+
+public static class Sink
+{
+    public static void Show([PatTech.Localization.Localized] string text) { }
+}
+";
+
+        private static Task Verify(string source, params DiagnosticResult[] expected)
+            => VerifyCS.VerifyAnalyzerAsync(source + Shared, expected);
+
+        private static DiagnosticResult Shown(int location)
+            => VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(location).WithArguments("text", "Show");
+
+        private static DiagnosticResult Property(int location, string property)
+            => VerifyCS.Diagnostic(LocalizationAnalyzer.PropertyAssignmentDiagnostic).WithLocation(location).WithArguments(property);
+
+        [TestMethod]
+        public async Task ANullConditionalRead_IsWhatItReads_InEachOfItsForms()
+        {
+            await Verify(@"
+public class C
+{
+    static void M(Vm vm)
+    {
+        Sink.Show(vm?.Title);
+        Sink.Show(vm?[""key""]);
+        Sink.Show(vm?.Inner.Title);
+        Sink.Show(vm?.Inner?.Title);
+        Sink.Show(vm.Inner?.Title);
+        Sink.Show(vm?.Get());
+        Sink.Show(vm?.Lines[0]);
+        Sink.Show(vm.Lines?[0]);
+        vm.Title = vm.Inner?.Caption;
+
+        Sink.Show({|#0:vm?.Raw|});
+        Sink.Show({|#1:vm?[3]|});
+        Sink.Show({|#2:vm?.Inner?.Raw|});
+        Sink.Show({|#3:vm?.GetRaw()|});
+        Sink.Show({|#4:vm.RawLines?[0]|});
+        vm.Title = {|#5:vm.Inner?.Raw|};
+    }
+}
+",
+                Shown(0), Shown(1), Shown(2), Shown(3), Shown(4), Property(5, "Vm.Title"));
+        }
+
+        //a ?? b hands on one side or the other, so each is judged, and reported, on its own
+        [TestMethod]
+        public async Task ACoalesce_IsItsTwoSides_EachReportedOnItsOwn()
+        {
+            await Verify(@"
+public class C
+{
+    static void M(Vm vm)
+    {
+        Sink.Show(vm.Title ?? Source.Text());
+        Sink.Show(vm.Title ?? """");
+        Sink.Show(vm?.Title ?? vm.Caption ?? Source.Text());
+        vm.Title = vm.Caption ?? vm[""key""];
+        var held = vm.Title ?? Source.Text();
+        Sink.Show(held);
+
+        Sink.Show(vm.Title ?? {|#0:""Raw fallback""|});
+        Sink.Show({|#1:vm.Raw|} ?? Source.Text());
+        Sink.Show(vm.Title ?? vm.Caption ?? {|#2:Source.Raw()|});
+        Sink.Show({|#3:vm?.Raw|} ?? {|#4:""Raw after a ?.""|});
+        vm.Title = vm.Caption ?? {|#5:vm.Raw|};
+    }
+}
+",
+                Shown(0), Shown(1), Shown(2), Shown(3), Shown(4), Property(5, "Vm.Title"));
+        }
+
+        //none of these is a text: the one under it, or beside it, is what is judged
+        [TestMethod]
+        public async Task AThrow_AnAs_AndAnAssignmentAsAValue_AddNoTextOfTheirOwn()
+        {
+            await Verify(@"
+public class C
+{
+    static void M(Vm vm, Vm other, bool flag, int n)
+    {
+        Sink.Show(flag ? Source.Text() : throw new System.Exception());
+        Sink.Show(n switch { 1 => Source.Text(), _ => throw new System.Exception() });
+        Sink.Show(vm.Title ?? throw new System.Exception());
+        Sink.Show(vm.Boxed as string);
+        string held;
+        Sink.Show(held = Source.Text());
+        vm.Title = other.Caption = Source.Text();
+
+        Sink.Show(flag ? {|#0:""Raw beside a throw""|} : throw new System.Exception());
+        Sink.Show({|#1:vm.RawBoxed|} as string);
+        Sink.Show(held = {|#2:""Raw assigned""|});
+        vm.Title = other.Caption = {|#3:""Raw chained""|};
+    }
+}
+",
+                Shown(0), Shown(1), Shown(2),
+                Property(3, "Vm.Title"), Property(3, "Vm.Caption"));
+        }
+    }
+}

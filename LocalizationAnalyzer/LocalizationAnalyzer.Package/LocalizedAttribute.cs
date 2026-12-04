@@ -28,7 +28,7 @@ namespace PatTech.Localization
 	/// Words lookup) or calls a method whose return value is marked
 	/// <c>[return: Localized]</c>. String literals, interpolated strings, and
 	/// unmarked members all trigger the warning. The analyzer looks through
-	/// parentheses, <c>await</c>, conditional (<c>?:</c>) expressions, and
+	/// parentheses, <c>await</c>, <c>?.</c>, <c>??</c>, conditional (<c>?:</c>) expressions, and
 	/// <c>switch</c> expressions, flagging only the branches that misbehave.
 	/// </para>
 	/// <example>
