@@ -74,7 +74,7 @@ namespace PatTech.Localization {
 	/// <see cref="Dictionary{TKey, TValue}"/> of key to text. Used while loading,
 	/// where entries are still being added and overwritten.
 	/// </summary>
-	public class DictionaryWordsProvider : Dictionary<string, string>, IWordsProvider, ICloneable {
+	internal class DictionaryWordsProvider : Dictionary<string, string>, IWordsProvider, ICloneable {
 		/// <inheritdoc cref="IWordsProvider.TryGetValue"/>
 		/// <remarks>
 		/// Declared here rather than left to the dictionary's own, which is no words
@@ -111,7 +111,7 @@ namespace PatTech.Localization {
 	/// The wrapper adds no copying: mutate the backing dictionary and the provider
 	/// sees it.
 	/// </summary>
-	public class ReadOnlyWordsProvider : IWordsProvider {
+	internal class ReadOnlyWordsProvider : IWordsProvider {
 		/// <inheritdoc/>
 		public string this[string key] => _backing[key];
 

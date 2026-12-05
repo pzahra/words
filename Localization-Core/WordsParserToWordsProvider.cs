@@ -15,7 +15,7 @@ namespace PatTech.Localization {
 	/// languages that are no code and forms that are none are reported to the logger.
 	/// </summary>
 	/// <param name="logger">Receives warnings about overwritten keys, stale values and unknown fields; <see langword="null"/> discards them.</param>
-	public class WordsParserToWordsProvider(ITakeException? logger = null) : IWordsParserConsumer {
+	internal class WordsParserToWordsProvider(ITakeException? logger = null) : IWordsParserConsumer {
 		private readonly ITakeException logger = logger ?? ITakeException.Dummy;
 
 		/// <summary>

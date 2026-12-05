@@ -67,7 +67,7 @@ namespace PatTech.Localization.Wpf {
 		///     Unparseable numbers and unknown color names are ignored rather than thrown.
 		/// </summary>
 		/// <param name="query">The query portion of the image URI; <see langword="null"/> or empty gives default options.</param>
-		public static ImageOptions Parse(string? query) => From(ImageQuery.Parse(query));
+		internal static ImageOptions Parse(string? query) => From(ImageQuery.Parse(query));
 
 		/// <summary>
 		///     Parses the options off a whole image URI and rewrites
@@ -79,7 +79,7 @@ namespace PatTech.Localization.Wpf {
 		///     anything but: left alone, the <c>?</c> stays glued to the asset path.
 		/// </summary>
 		/// <param name="source">The image URI; rewritten without its query portion.</param>
-		public static ImageOptions Parse(ref Uri source) => From(ImageQuery.Parse(ref source));
+		internal static ImageOptions Parse(ref Uri source) => From(ImageQuery.Parse(ref source));
 
 		// the framework's half of the parse: the raw brush values become brushes
 		private static ImageOptions From(ImageQuery query) => new() {
@@ -137,7 +137,7 @@ namespace PatTech.Localization.Wpf {
 		///     thrown, as if never asked for.
 		/// </summary>
 		/// <param name="value">The raw <c>?foreground=</c> or <c>?background=</c> value.</param>
-		public static BrushOption? Parse(string? value) {
+		internal static BrushOption? Parse(string? value) {
 			if (string.IsNullOrWhiteSpace(value)) return null;
 			if (ResourceReference.TryParse(value, out var reference)) return new BrushOption(null, reference.Key, reference.IsDynamic);
 			try {
@@ -222,7 +222,7 @@ namespace PatTech.Localization.Wpf {
 	///     in as many places as you like. Any other resource type throws, as it would
 	///     anywhere else in WPF; a missing key renders the alt text.
 	/// </summary>
-	public class StaticResImageResolver : IImageSchemeResolver {
+	internal class StaticResImageResolver : IImageSchemeResolver {
 		/// <inheritdoc/>
 		public FrameworkElement? Resolve(Uri source, ImageOptions options)
 			=> new ResourceImage(ResourceKey(source), options, isDynamic: false);
@@ -237,7 +237,7 @@ namespace PatTech.Localization.Wpf {
 	///     reference stays live — swap the resource (a theme change, say) and the image
 	///     re-renders.
 	/// </summary>
-	public class DynResImageResolver : IImageSchemeResolver {
+	internal class DynResImageResolver : IImageSchemeResolver {
 		/// <inheritdoc/>
 		public FrameworkElement? Resolve(Uri source, ImageOptions options)
 			=> new ResourceImage(StaticResImageResolver.ResourceKey(source), options, isDynamic: true);
@@ -247,7 +247,7 @@ namespace PatTech.Localization.Wpf {
 	///     Resolves <c>pack:</c> URIs (<c>pack://application:,,,/Assembly;component/Path</c>)
 	///     by letting <see cref="BitmapImage"/> do what it does best.
 	/// </summary>
-	public class PackImageResolver : IImageSchemeResolver {
+	internal class PackImageResolver : IImageSchemeResolver {
 		/// <inheritdoc/>
 		public FrameworkElement? Resolve(Uri source, ImageOptions options) {
 			var bitmap = new BitmapImage();
@@ -264,7 +264,7 @@ namespace PatTech.Localization.Wpf {
 	///     <c>Resources</c> class and asking its <see cref="ResourceManager"/>. Both
 	///     <see cref="ImageSource"/> and <see cref="Drawing.Bitmap"/> resources are honored.
 	/// </summary>
-	public class ResxImageResolver : IImageSchemeResolver {
+	internal class ResxImageResolver : IImageSchemeResolver {
 		/// <inheritdoc/>
 		public FrameworkElement? Resolve(Uri source, ImageOptions options) {
 			var key = ImageQuery.PathOf(source);
@@ -345,7 +345,7 @@ namespace PatTech.Localization.Wpf {
 	///     the application — and only that folder. A <see cref="FolderImageResolver"/>
 	///     rooted at that fixed <c>Assets</c> directory, with all the same clamping.
 	/// </summary>
-	public class AssetsImageResolver : IImageSchemeResolver {
+	internal class AssetsImageResolver : IImageSchemeResolver {
 		private static string AssetsRoot => System.IO.Path.Combine(
 			AppDomain.CurrentDomain.BaseDirectory ?? Environment.CurrentDirectory, "Assets");
 

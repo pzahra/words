@@ -29,6 +29,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- what is internal here is the tooling's to use, and the suites' to test. The UI
+         packages are no friends on purpose: they build on the public surface alone, as a
+         package for another framework would -->
+    <InternalsVisibleTo Include="PatTech.Localization.Authoring" />
+    <InternalsVisibleTo Include="Wordsmith" />
+    <InternalsVisibleTo Include="words" />
+    <InternalsVisibleTo Include="Localization-Tests" />
+    <InternalsVisibleTo Include="WordsEdit.Tests" />
+    <InternalsVisibleTo Include="LocalizationAnalyzer.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- PrivateAssets="none" makes this a straight join: the analyzer assets flow
          through the Core package to consumers, instead of NuGet's default
          exclude="Build,Analyzers" stripping them from the dependency.

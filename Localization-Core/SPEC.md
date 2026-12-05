@@ -1221,3 +1221,59 @@ repository that imports the targets file from a folder laid out as the package i
 the notice on the first build and not the second, on a build that fails to compile, and
 not with the property `true` or `false` or under `CI`; and the skill at the repository's
 root, with none beside the project.
+
+## What stays public
+
+The packages are public API: what they show cannot be taken back without breaking
+someone. What was shown only so that the tooling or a test could reach it is `internal`,
+and the assemblies that need it are named as friends.
+
+**The line.** A package for another framework, WinUI say, must be writable against the
+public surface alone, with the connections the WPF and Avalonia packages use. So those
+two are no friends of Core's, and build on what anyone can see: the markdown parser's
+base and its protected members, `ImageQuery`, `ResourceReference`, `SafePath`,
+`Words.ConvertValue`, `TriggerWords`, `LazyWords`, `Describable`, `ITakeException`. What
+only the tooling used, or nothing did, is not part of that.
+
+**Friends.** Core names the tooling (`PatTech.Localization.Authoring`, `Wordsmith`,
+`words`) and the suites that test it (`Localization-Tests`, `WordsEdit.Tests`,
+`LocalizationAnalyzer.Test`). The WPF and Avalonia packages name their own suites.
+
+**Internal in Core.**
+
+- The file reader: `WordsParser`'s constructor, `Load`, `LanguageSuffixes`,
+  `IsKeySegment`, `DefaultSpeaks` and `NormalizeLanguageCasing`, with
+  `IWordsParserConsumer`, `FieldKey` and `WordsParserToWordsProvider`.
+  `WordsParser.IsKeyName` stays: it is how anything asks whether a name is a key's.
+- The providers behind a dictionary, `DictionaryWordsProvider` and
+  `ReadOnlyWordsProvider`, and `CulturedWords`, which holds one: an app reaches its words
+  through `IWords` and builds them with `WordsBuilder`.
+- `LanguageCode`.
+- The general helpers that sat on every `Enum` and sequence a consumer has:
+  `Extensions.GetEnumMemberAttribute`, the three `GetEnumMemberInfo`, `TryGetGroup`, the
+  two `WhereNotNull`, `FindIndex` and `TryMatch`.
+
+**Internal in WPF and Avalonia.** `ResourceImage`; `ImageOptions.Parse` and
+`BrushOption.Parse`; `ResourceVisualConverter.ToVisual`;
+`MarkdownParser.DefaultBaseFontSize`; the package's own `IMarkdownParser`; and the image
+scheme resolvers the packages register themselves (`AssetsImageResolver`,
+`StaticResImageResolver`, `DynResImageResolver`, and WPF's `PackImageResolver` and
+`ResxImageResolver`, Avalonia's `AvaresImageResolver`). `FolderImageResolver` stays: an
+app constructs it with its folder.
+
+**Public for a reason the compiler does not see.** `LazyWords.Value` and
+`TriggerWords.Pulse`, which bindings reach by name, and so their types; the converters
+and `WordsExtension`, which XAML creates; dependency and styled properties and their
+accessors; whatever implements one of the packages' own interfaces; and the overloads
+kept hidden for binary compatibility.
+
+**What breaks.** Code outside the repo that names a narrowed member stops compiling
+against the new version, and a library built against the old one fails at the call. The
+release's notes list each narrowed member.
+
+**Tests.** Every suite passes with the friends named, the UI packages' among them with
+none. `PublicSurfaceTests` and `AvaPublicSurfaceTests` hold each package's built assembly
+to a list kept beside it (`PublicApi.txt`): every public type with its public and
+protected members. A member made public by accident, or narrowed, fails the test with
+what was added and what went, and `WORDS_ACCEPT_PUBLIC_API=1` writes the lists afresh
+once the change is meant.

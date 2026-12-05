@@ -23,7 +23,7 @@ namespace PatTech.Localization.Avalonia;
 /// <param name="logger">An interface for passing on logging instructions to the caller.</param>
 public class MarkdownParser(float baseFontSize = MarkdownParser.DefaultBaseFontSize, ITakeException? logger = null) : MarkdownParser<Inline>(logger), IMarkdownParser {
 	/// <summary>The font size assumed when none is given: a typical body text.</summary>
-	public const float DefaultBaseFontSize = 13;
+	internal const float DefaultBaseFontSize = 13;
 
 	private static MarkdownParser _Default = new(logger: ITakeException.Global);
 	/// <summary>
@@ -152,4 +152,4 @@ public class MarkdownParser(float baseFontSize = MarkdownParser.DefaultBaseFontS
 /// <summary>
 /// A markdown parser that produces Avalonia <see cref="Inline"/> content.
 /// </summary>
-public interface IMarkdownParser : IMarkdownParser<Inline> { }
+internal interface IMarkdownParser : IMarkdownParser<Inline> { }

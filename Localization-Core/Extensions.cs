@@ -168,7 +168,7 @@ namespace PatTech.Utils {
 		///     Returns the <see cref="MemberInfo"/> associated with <paramref name="value"/> if it
 		///     is defined; otherwise, returns <see langword="null"/>.
 		/// </summary>
-		public static MemberInfo? GetEnumMemberInfo(this Enum value) {
+		internal static MemberInfo? GetEnumMemberInfo(this Enum value) {
 			Debug.Assert(value != null);
 			var type = value.GetType();
 			return Enum.GetNames(type)
@@ -184,7 +184,7 @@ namespace PatTech.Utils {
 		/// </summary>
 		/// <param name="type">The enum type.</param>
 		/// <param name="name">The name of the field.</param>
-		public static MemberInfo? GetEnumMemberInfo(Type type, string name) {
+		internal static MemberInfo? GetEnumMemberInfo(Type type, string name) {
 			Debug.Assert(type != null);
 			Debug.Assert(type.IsEnum);
 			return type.GetMember(name, MemberTypes.Field, flags)
@@ -196,7 +196,7 @@ namespace PatTech.Utils {
 		/// </summary>
 		/// <typeparam name="TEnum">The enum type.</typeparam>
 		/// <param name="name">The name of the field.</param>
-		public static MemberInfo? GetEnumMemberInfo<TEnum>(string name) where TEnum : Enum {
+		internal static MemberInfo? GetEnumMemberInfo<TEnum>(string name) where TEnum : Enum {
 			return typeof(TEnum)
 				.GetMember(name, MemberTypes.Field, flags)
 				.SingleOrDefault();
@@ -207,7 +207,7 @@ namespace PatTech.Utils {
 		/// <typeparam name="T">The attribute you seek.</typeparam>
 		/// <param name="value">The enum value.</param>
 		/// <returns>Matching attribute or <see langword="null"/> if not present.</returns>
-		public static T? GetEnumMemberAttribute<T>(this Enum value)
+		internal static T? GetEnumMemberAttribute<T>(this Enum value)
 			where T : Attribute {
 			Debug.Assert(value != null);
 			return value.GetEnumMemberInfo()
@@ -221,7 +221,7 @@ namespace PatTech.Utils {
 		/// <param name="subject">The string to search.</param>
 		/// <param name="match">The search result, successful or not.</param>
 		/// <returns>True if the match succeeded.</returns>
-		public static bool TryMatch(this Regex pattern, string subject, out Match match) {
+		internal static bool TryMatch(this Regex pattern, string subject, out Match match) {
 			match = pattern.Match(subject);
 			return match.Success;
 		}
@@ -233,7 +233,7 @@ namespace PatTech.Utils {
 		/// <param name="key">The name of the match group.</param>
 		/// <param name="group">The match group if found; or null if not found.</param>
 		/// <returns>True if the group was found.</returns>
-		public static bool TryGetGroup(this Match match, string key, [NotNullWhen(true)] out Group? group)
+		internal static bool TryGetGroup(this Match match, string key, [NotNullWhen(true)] out Group? group)
 			=> match.Groups.TryGetValue(key, out group) && group.Success;
 
 		/// <summary>
@@ -243,7 +243,7 @@ namespace PatTech.Utils {
 		/// <typeparam name="T">The sequence type.</typeparam>
 		/// <param name="list">The sequence.</param>
 		/// <returns>The sequence without nulls.</returns>
-		public static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T?> list) {
+		internal static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T?> list) {
 			foreach (var item in list) {
 				if (item is not null) {
 					yield return item;
@@ -257,7 +257,7 @@ namespace PatTech.Utils {
 		/// <typeparam name="T">The sequence type.</typeparam>
 		/// <param name="list">The sequence.</param>
 		/// <returns>The sequence without nulls.</returns>
-		public static IEnumerable<T> WhereNotNull<T>(this IList<T?> list) {
+		internal static IEnumerable<T> WhereNotNull<T>(this IList<T?> list) {
 			for (int i = 0; i < list.Count; ++i) {
 				if (list[i] is { } item) {
 					yield return item;
@@ -273,7 +273,7 @@ namespace PatTech.Utils {
 		/// <param name="list">The list to search.</param>
 		/// <param name="match">The comparison callback.</param>
 		/// <returns>The index of the matching item; otherwise, -1.</returns>
-		public static int FindIndex<T>(this IList<T> list, Predicate<T> match) {
+		internal static int FindIndex<T>(this IList<T> list, Predicate<T> match) {
 			for (int i = 0; i < list.Count; ++i) {
 				if (match(list[i])) {
 					return i;

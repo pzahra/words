@@ -64,7 +64,7 @@ public record class ImageOptions {
 	///     Unparseable numbers and unknown color names are ignored rather than thrown.
 	/// </summary>
 	/// <param name="query">The query portion of the image URI; <see langword="null"/> or empty gives default options.</param>
-	public static ImageOptions Parse(string? query) => From(ImageQuery.Parse(query));
+	internal static ImageOptions Parse(string? query) => From(ImageQuery.Parse(query));
 
 	/// <summary>
 	///     Parses the options off a whole image URI and rewrites
@@ -76,7 +76,7 @@ public record class ImageOptions {
 	///     glued to the asset path.
 	/// </summary>
 	/// <param name="source">The image URI; rewritten without its query portion.</param>
-	public static ImageOptions Parse(ref Uri source) => From(ImageQuery.Parse(ref source));
+	internal static ImageOptions Parse(ref Uri source) => From(ImageQuery.Parse(ref source));
 
 	// the framework's half of the parse: the raw brush values become brushes
 	private static ImageOptions From(ImageQuery query) => new() {
@@ -125,7 +125,7 @@ public sealed class BrushOption {
 	///     thrown, as if never asked for.
 	/// </summary>
 	/// <param name="value">The raw <c>?foreground=</c> or <c>?background=</c> value.</param>
-	public static BrushOption? Parse(string? value) {
+	internal static BrushOption? Parse(string? value) {
 		if (string.IsNullOrWhiteSpace(value)) return null;
 		if (ResourceReference.TryParse(value, out var reference)) return new BrushOption(null, reference.Key, reference.IsDynamic);
 		try {
@@ -200,7 +200,7 @@ public sealed class BrushOption {
 ///     <see cref="AssetLoader"/>. A missing asset resolves to nothing, which the
 ///     parser renders as the alt text.
 /// </summary>
-public class AvaresImageResolver : IImageSchemeResolver {
+internal class AvaresImageResolver : IImageSchemeResolver {
 	/// <inheritdoc/>
 	public Control? Resolve(Uri source, ImageOptions options) {
 		if (!AssetLoader.Exists(source)) return null;
@@ -220,7 +220,7 @@ public class AvaresImageResolver : IImageSchemeResolver {
 ///     character. A missing (or clamped) file resolves to nothing, which the parser
 ///     renders as the alt text.
 /// </summary>
-public class AssetsImageResolver : IImageSchemeResolver {
+internal class AssetsImageResolver : IImageSchemeResolver {
 	/// <inheritdoc/>
 	public Control? Resolve(Uri source, ImageOptions options) {
 		var filePath = ResolveAssetPath(source);
@@ -251,7 +251,7 @@ public class AssetsImageResolver : IImageSchemeResolver {
 ///     as many places as you like. Any other resource type throws, as it would
 ///     anywhere else in Avalonia; a missing key renders the alt text.
 /// </summary>
-public class StaticResImageResolver : IImageSchemeResolver {
+internal class StaticResImageResolver : IImageSchemeResolver {
 	/// <inheritdoc/>
 	public Control? Resolve(Uri source, ImageOptions options)
 		=> new ResourceImage(ResourceKey(source), options, isDynamic: false);
@@ -266,7 +266,7 @@ public class StaticResImageResolver : IImageSchemeResolver {
 ///     reference stays live — swap the resource (a theme variant change, say) and the
 ///     image re-renders.
 /// </summary>
-public class DynResImageResolver : IImageSchemeResolver {
+internal class DynResImageResolver : IImageSchemeResolver {
 	/// <inheritdoc/>
 	public Control? Resolve(Uri source, ImageOptions options)
 		=> new ResourceImage(StaticResImageResolver.ResourceKey(source), options, isDynamic: true);

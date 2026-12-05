@@ -73,7 +73,9 @@ namespace PatTech.Localization.Authoring {
 		private static string AppendRun(string existing, string run)
 			=> existing == "" ? run : $"{existing}\n{run}";
 
-		public void VisitFieldDeclaration(FieldKey key, string value) {
+		void IWordsParserConsumer.VisitFieldDeclaration(FieldKey key, string value) => VisitFieldDeclaration(key, value);
+
+		internal void VisitFieldDeclaration(FieldKey key, string value) {
 			var (blockKey, fieldType, languageCode) = key;
 			if (pendingComments.Count != 0) {
 				// comments in the language section belong to the file preamble;
@@ -204,7 +206,9 @@ namespace PatTech.Localization.Authoring {
 				};
 			}
 		}
-		public void VisitFieldContinuation(FieldKey key, string value) {
+		void IWordsParserConsumer.VisitFieldContinuation(FieldKey key, string value) => VisitFieldContinuation(key, value);
+
+		internal void VisitFieldContinuation(FieldKey key, string value) {
 			var (blockKey, fieldType, languageCode) = key;
 
 			if (wordKeys.Count == 0) {

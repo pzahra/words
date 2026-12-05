@@ -18,7 +18,7 @@ namespace PatTech.Localization.Avalonia;
 ///     the alt text (a static one gripes <c>IMG:RES</c> once), so a typo in a
 ///     <c>words.ini</c> never eats the sentence.
 /// </remarks>
-public class ResourceImage : Decorator {
+internal class ResourceImage : Decorator {
 	/// <summary>The raw resource value as the framework resolves it; the child is rebuilt from it.</summary>
 	public static readonly StyledProperty<object?> ResourceValueProperty =
 		AvaloniaProperty.Register<ResourceImage, object?>(nameof(ResourceValue));

@@ -13,7 +13,7 @@ namespace PatTech.Localization {
 	/// which field it is (<c>value</c>, <c>comment</c>, <c>context</c>, <c>stale</c>, ...)
 	/// and which language variant, e.g. the <c>value-en-GB</c> line of <c>[group.key]</c>.
 	/// </summary>
-	public readonly struct FieldKey : IEquatable<FieldKey> {
+	internal readonly struct FieldKey : IEquatable<FieldKey> {
 		/// <summary>
 		/// Converts a (BlockKey, FieldType, LanguageCode) tuple to a <see cref="FieldKey"/>.
 		/// </summary>
@@ -106,7 +106,7 @@ namespace PatTech.Localization {
 	/// Receives parse events from <see cref="WordsParser"/> as it walks a
 	/// <c>words.ini</c> file, in document order.
 	/// </summary>
-	public interface IWordsParserConsumer {
+	internal interface IWordsParserConsumer {
 		/// <summary>
 		/// A <c>[block]</c> header was read.
 		/// </summary>
@@ -192,7 +192,7 @@ namespace PatTech.Localization {
 		}
 
 		/// <summary>Whether <paramref name="segment"/> is one dotted segment of a key's name (<see cref="IsKeyName"/>).</summary>
-		public static bool IsKeySegment(string segment) => segment is not null && IsSegment(segment) && InNfc(segment);
+		internal static bool IsKeySegment(string segment) => segment is not null && IsSegment(segment) && InNfc(segment);
 
 		//UAX #31's identifier in the profile key names use: an XID_Start character, a
 		//decimal digit or a connector (_) first, as 1.4.0's \w had them, then
@@ -258,7 +258,7 @@ namespace PatTech.Localization {
 		/// </summary>
 		/// <param name="defaultLanguage">The language a top-of-file <c>value=!xx</c> declares, or <see langword="null"/> when none is declared.</param>
 		/// <param name="languageCode">The language asked about.</param>
-		public static bool DefaultSpeaks(string? defaultLanguage, string languageCode) {
+		internal static bool DefaultSpeaks(string? defaultLanguage, string languageCode) {
 			if (string.IsNullOrEmpty(defaultLanguage) || string.IsNullOrEmpty(languageCode)) {
 				return false;
 			}
@@ -276,7 +276,7 @@ namespace PatTech.Localization {
 		/// </summary>
 		/// <param name="languageIdentifier">A language code, e.g. <c>"en"</c>, <c>"en-GB"</c> or <c>"zh-Hans-CN"</c>.</param>
 		/// <exception cref="ArgumentException"><paramref name="languageIdentifier"/> is not of the form <c>language(-Script)?(-REGION)?</c>.</exception>
-		public static string NormalizeLanguageCasing(string languageIdentifier) {
+		internal static string NormalizeLanguageCasing(string languageIdentifier) {
 			ArgumentNullException.ThrowIfNull(languageIdentifier);
 			if (languageIdentifier == "") {
 				return languageIdentifier;
@@ -295,14 +295,14 @@ namespace PatTech.Localization {
 		/// format for suffixes of its own (a settings file's <c>scheme-decode=</c>) turns it
 		/// off, and gets each as written.
 		/// </summary>
-		public bool LanguageSuffixes { get; init; } = true;
+		internal bool LanguageSuffixes { get; init; } = true;
 
 		/// <summary>
 		/// Creates a parser that reports everything it reads to <paramref name="consumer"/>.
 		/// </summary>
 		/// <param name="consumer">The visitor that collects the parsed fields.</param>
 		/// <exception cref="ArgumentNullException"><paramref name="consumer"/> is <see langword="null"/>.</exception>
-		public WordsParser(IWordsParserConsumer consumer) {
+		internal WordsParser(IWordsParserConsumer consumer) {
 			ArgumentNullException.ThrowIfNull(consumer);
 
 			this.consumer = consumer;
@@ -337,7 +337,7 @@ namespace PatTech.Localization {
 		/// </summary>
 		/// <param name="reader">The <c>words.ini</c> text to parse.</param>
 		/// <returns>This parser, for chaining.</returns>
-		public WordsParser Load(TextReader reader) {
+		internal WordsParser Load(TextReader reader) {
 			ArgumentNullException.ThrowIfNull(reader);
 
 			string baseBlockKey = "";

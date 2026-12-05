@@ -14,7 +14,7 @@ namespace PatTech.Localization {
 	/// <param name="provider">The flattened words for the selected language, typically from <see cref="WordsBuilder.Flatten(string)"/>.</param>
 	/// <param name="setCulture">The formatting culture applied by <see cref="SetCulture"/>.</param>
 	/// <param name="setUICulture">The UI culture applied by <see cref="SetCulture"/>; <see langword="null"/> to use <paramref name="setCulture"/> for both.</param>
-	public class CulturedWords(IWordsProvider provider, CultureInfo setCulture, CultureInfo? setUICulture = null) : IWords {
+	internal class CulturedWords(IWordsProvider provider, CultureInfo setCulture, CultureInfo? setUICulture = null) : IWords {
 		/// <inheritdoc/>
 		[Localized]
 		public string this[[WordsKey] string key] => GetValue(key);

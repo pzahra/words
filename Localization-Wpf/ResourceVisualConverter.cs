@@ -43,7 +43,7 @@ namespace PatTech.Localization.Wpf {
 		/// <param name="options">The foreground for geometry, and the rendering context.</param>
 		/// <exception cref="ArgumentNullException"><paramref name="value"/> or <paramref name="options"/> is <see langword="null"/>.</exception>
 		/// <exception cref="InvalidCastException"><paramref name="value"/> is not an <see cref="ImageSource"/>, a <see cref="Geometry"/> or a <see cref="DataTemplate"/> — an element included, which needs a template to be reusable.</exception>
-		public static FrameworkElement ToVisual(object value, ImageOptions options) {
+		internal static FrameworkElement ToVisual(object value, ImageOptions options) {
 			ArgumentNullException.ThrowIfNull(value);
 			ArgumentNullException.ThrowIfNull(options);
 			switch (value) {

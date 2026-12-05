@@ -16,7 +16,7 @@ namespace PatTech.Localization {
 	/// to <c>zh-Hant</c> to <c>zh</c> (<see cref="Chain"/>). The <see langword="default"/>
 	/// value is no code, and reads as the empty string, the language-less default.
 	/// </summary>
-	public readonly struct LanguageCode : IEquatable<LanguageCode> {
+	internal readonly struct LanguageCode : IEquatable<LanguageCode> {
 		private static readonly Regex rxCode = new(
 			@"^(?<lang>[a-zA-Z]{2,3})(-(?<script>[a-zA-Z]{4}))?(-(?<region>[a-zA-Z]{2}|[0-9]{3}))?\z",
 			RegexOptions.Compiled | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant);

@@ -17,7 +17,7 @@ namespace PatTech.Localization.Wpf {
 	///     the alt text (and gripes <c>IMG:RES</c> once it is loaded and still empty), so
 	///     a typo in a <c>words.ini</c> never eats the sentence.
 	/// </remarks>
-	public class ResourceImage : Decorator {
+	internal class ResourceImage : Decorator {
 		/// <summary>The raw resource value as the framework resolves it; the child is rebuilt from it.</summary>
 		public static readonly DependencyProperty ResourceValueProperty = DependencyProperty.Register(
 			nameof(ResourceValue), typeof(object), typeof(ResourceImage),
