@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -164,11 +165,16 @@ namespace LocalizationAnalyzer
             return i + 1 - at;
         }
 
+        // WordsTemplate.MalformedReach, as written there: how far a brace that opens nothing is
+        // followed for the brace that closes it
+        internal const int MalformedReach = 256;
+
         // a brace that opens nothing, through the brace that closes it, or alone if none does
         private static int Malformed(string text, int at)
         {
             var depth = 0;
-            for (var i = at; i < text.Length; ++i)
+            var end = Math.Min(text.Length, at + MalformedReach);
+            for (var i = at; i < end; ++i)
             {
                 if (text[i] == '{')
                 {

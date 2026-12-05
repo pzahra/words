@@ -950,7 +950,10 @@ string.Format reads a value.
     million, any zeros before it aside; a name as `FormatByName` reads it, spaces
     around it and its spec trimmed, and a name takes an alignment too;
   - `Malformed`, a brace that opens none of them: `{0:{>fmt}}`, `{0,x}`, `{}`, a `{`
-    never closed.
+    never closed. It runs through the brace that closes it, which is looked for within
+    256 characters: a brace group is short, so past that the brace stands alone, as one
+    that nothing closes does, and what follows it reads on. A value full of such braces
+    is so read in one pass, where each used to be followed to the value's end.
 
   `WordsTemplate.ParseFormat(text)` reads a format string, which refers to nothing:
   a `{>key}` or a `{$name}` there is malformed. It reads the template `FormatByName`

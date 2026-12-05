@@ -963,10 +963,11 @@ once for its values, and the files are read side by side.
 PTL003 between values, so a large file is not read to its end after the build has moved
 on.
 
-**Left as it is.** A value's brace that nothing closes is rescanned to the end of the
-value, so one value of 40,000 open braces takes half a minute, and that one walk does not
-look at the token. The runtime's parser costs the same on the same input, and the port
-stays in step with it.
+**A brace nothing closes.** A brace that opens nothing was followed to the end of its
+value for the brace that closes it, in the runtime's parser and in the port alike, so one
+value of 40,000 open braces took half a minute. Both look within 256 characters now and
+leave the brace alone past that (the runtime's *One pass for every brace*), and stay in
+step: the parity tests read the same pieces from both.
 
 **Tests.** The rules' suites pin what is reported, and none of it changed.
 `AnalyzerCostTests` holds a guard against each cliff, at a size that took minutes and

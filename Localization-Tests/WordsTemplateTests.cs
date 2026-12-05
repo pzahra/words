@@ -98,6 +98,29 @@ public class WordsTemplateTests {
 		Assert.Equal([new Malformed(0, 1), new Text(1, 3, " b "), new Reference(4, 6, "key")], WordsTemplate.Parse("{ b {>key}"));
 	}
 
+	//a brace group is short: past its reach a brace that opens nothing stands alone, as one
+	//nothing closes does, and what follows it reads on
+	[Fact]
+	public void ABraceThatOpensNothing_IsFollowedOnlySoFar() {
+		const int Reach = 256; //WordsTemplate.MalformedReach, which is the library's own
+		string within = "{-" + new string('x', Reach - 3) + "}";
+		Assert.Equal([new Malformed(0, Reach)], WordsTemplate.Parse(within));
+
+		string beyond = "{-" + new string('x', Reach - 2) + "} {0}";
+		IReadOnlyList<WordsPiece> pieces = WordsTemplate.Parse(beyond);
+		Assert.Equal(new Malformed(0, 1), pieces[0]);
+		Assert.Equal(new Item(beyond.Length - 3, 3, "0", null, null), pieces[^1]);
+	}
+
+	//each brace nothing closes was followed to the end of the value: 100,000 of them were
+	//five billion steps
+	[Fact(Timeout = 60000)]
+	public async Task AValueOfBracesNothingCloses_IsReadInOnePass() {
+		string braces = string.Concat(Enumerable.Repeat("{ ", 100_000));
+		IReadOnlyList<WordsPiece> pieces = await Task.Run(() => WordsTemplate.Parse(braces));
+		Assert.Equal(200_000, pieces.Count);
+	}
+
 	[Fact]
 	public void AFormatString_RefersToNothing() {
 		Assert.Equal([new Malformed(0, 6), new Text(6, 1, " "), new Malformed(7, 4)], WordsTemplate.ParseFormat("{>key} {$c}"));

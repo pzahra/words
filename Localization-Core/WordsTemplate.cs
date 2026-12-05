@@ -211,10 +211,19 @@ namespace PatTech.Localization {
 			return new WordsPiece.Item(at, i + 1 - at, argument, alignment, format);
 		}
 
+		/// <summary>
+		/// How far past a brace that opens nothing its closing brace is looked for. A brace
+		/// group is short: one that has not closed by here is no group, and looking on to the
+		/// end of the value for each such brace is what a value full of them cannot afford.
+		/// </summary>
+		internal const int MalformedReach = 256;
+
 		//a brace that opens nothing, through the brace that closes it, or alone if none does
+		//within reach
 		private static WordsPiece.Malformed Malformed(string text, int at) {
 			int depth = 0;
-			for (int i = at; i < text.Length; ++i) {
+			int end = Math.Min(text.Length, at + MalformedReach);
+			for (int i = at; i < end; ++i) {
 				if (text[i] == '{') {
 					++depth;
 				}
