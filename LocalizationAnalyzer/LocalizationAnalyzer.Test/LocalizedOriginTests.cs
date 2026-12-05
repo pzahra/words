@@ -473,5 +473,39 @@ public class MadeAlone : IMade { public string Name => ""an origin by its interf
 ",
                 Getter(0, "PlainFirst.Name"), Getter(1, "MadeFirst.Name"));
         }
+
+        //a member a class inherits from a base that knows nothing of the interface answers to
+        //no mark: a class that declares it itself answers to the interface's
+        [TestMethod]
+        public async Task AMemberInheritedFromAnUnmarkedBase_AnswersToNoMark_UntilTheClassDeclaresIt()
+        {
+            await Verify(@"
+using System.Collections.Generic;
+using PatTech.Localization;
+
+public interface IProvider
+{
+    bool TryGetValue(string key, [Localized(Origin = true)] out string value);
+}
+
+public class Inherits : Dictionary<string, string>, IProvider { }
+
+public class Declares : Dictionary<string, string>, IProvider
+{
+    public new bool TryGetValue(string key, out string value) => base.TryGetValue(key, out value);
+}
+
+public class C
+{
+    static void M(Inherits inherits, Declares declares, IProvider provider)
+    {
+        if (declares.TryGetValue(""key"", out var declared)) Sink.Show(declared);
+        if (provider.TryGetValue(""key"", out var provided)) Sink.Show(provided);
+        if (inherits.TryGetValue(""key"", out var inherited)) Sink.Show({|#0:inherited|});
+    }
+}
+",
+                Parameter(0, "text", "Show"));
+        }
     }
 }

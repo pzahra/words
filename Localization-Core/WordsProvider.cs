@@ -75,6 +75,15 @@ namespace PatTech.Localization {
 	/// where entries are still being added and overwritten.
 	/// </summary>
 	public class DictionaryWordsProvider : Dictionary<string, string>, IWordsProvider, ICloneable {
+		/// <inheritdoc cref="IWordsProvider.TryGetValue"/>
+		/// <remarks>
+		/// Declared here rather than left to the dictionary's own, which is no words
+		/// provider's: a value read through this type is the interface's localized one,
+		/// to the analyzer as to the runtime.
+		/// </remarks>
+		public new bool TryGetValue(string key, [MaybeNullWhen(false)] out string value)
+			=> base.TryGetValue(key, out value);
+
 		/// <summary>
 		/// Returns a new provider containing a shallow copy of every entry.
 		/// </summary>
