@@ -35,5 +35,15 @@ namespace PatTech.Localization
 		| AttributeTargets.Property
 		| AttributeTargets.Field,
 		AllowMultiple = false)]
-	public class WordsKeyAttribute : Attribute { }
+	public class WordsKeyAttribute : Attribute
+	{
+		/// <summary>
+		/// Says the marked target takes the start of a key rather than a key: a base
+		/// that relative references are resolved against, as <c>RenderText</c>'s
+		/// <c>baseKey</c> is. The analyzer then asks only that some declared key is the
+		/// base itself or lies under it, so a base with no words of its own passes and a
+		/// misspelt one does not.
+		/// </summary>
+		public bool Prefix { get; set; }
+	}
 }

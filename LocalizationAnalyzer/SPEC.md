@@ -429,7 +429,8 @@ in the meantime only when a build is pointed at it:
   `EchoWords`' indexer go to one helper that makes the marker, an origin. `LazyWords.Value`
   returns its backing field, which is marked. `TryGetValue`'s `out` is an origin on both
   interfaces that declare it, `IWordsProvider` and `IWords`, which covers `WordsProvider`'s,
-  filled from its dictionary, and Authoring's, which assigns it.
+  filled from its dictionary, and Authoring's, which assigns it. `RenderText`'s `baseKey`, in both overloads, is
+  marked `[WordsKey(Prefix = true)]` (*A key's base*).
 - Wordsmith: `BrowseFilter` returns a join of labels, an origin. `GripesViewModel.Title`
   overrides a marked `Title` and returns an unmarked field, which is marked, its
   constructor's parameter with it.
@@ -916,7 +917,9 @@ setter; `Origin` on a `ref` handed on is held as plain, and a mark on the backin
 is the field's; a written array is checked under an arm, a side and a cast, and one of
 labels or of objects is not; a getter answers to its own return's mark, an origin
 property over a marked accessor is not checked, and a property whose getter is marked
-reads as localized; and of two interfaces' marks the plain one holds in either order.
+reads as localized; and of two interfaces' marks the plain one holds in either order; and a member a class
+inherits from a base that knows nothing of the interface answers to no mark, where a class
+that declares it does.
 The older suites' stand-ins, a method and getters that return literals, are origins.
 
 ## Faster lookups, tracing and reading
@@ -979,14 +982,33 @@ reads the corpus for keys alone and finds the keys and forms of a full read, kee
 value. `LocalizedReadingTests` judges a local reached by two paths once, thirty levels
 deep.
 
-## RenderText's base key as a prefix
+## A key's base
 
-*Planned, not built.*
+`RenderText`'s `baseKey` is no key: it is what the text's relative references are read
+against, `{>.sub}` as `baseKey.sub`, and it need have no words of its own. A base that no
+key lies under is as likely a typo as a built key's wrong start, so it has a mark of its
+own.
 
-`RenderText`'s `baseKey` is no key, so it stays unmarked. Its relative references read
-`baseKey.sub`, though, so a base that no key starts with is as likely a typo as a built
-key's wrong start. Checked as a built key's fixed start is, and never exactly, a wrong
-base is caught while a base with no value of its own stays quiet.
+**The mark.** `WordsKeyAttribute` has `public bool Prefix { get; set; }`, and
+`[WordsKey(Prefix = true)]` says the target takes a key's base. A member that carries no
+mark answers to the one it overrides or implements, as for the mark itself.
+
+**The check.** A constant base must be a key name, and some declared key must be the base
+itself or lie under it, `base` or `base.…`: so `material` passes where `material.metals`
+is declared, with or without words of its own, and `materal`, `mat` and
+`material.metals.gold` are reported, as ``No words key starts with 'mat.'``. `""` and
+`null` name no base and pass. A base built at run time is checked by its fixed start, as
+a built key is.
+
+**Core's own.** `RenderText`'s `baseKey` is marked so in the commit that moves the pins,
+with the other marks that wait for the package that carries them (*Release tracking and
+the package*).
+
+**Tests.** `WordsKeyOperationTests`: a base that is a key and one that only has keys
+under it pass, as do `""`, an argument left out and a built base with a known start; a
+misspelt base, one that only begins a key's first segment, one below every key, a base
+that is no key name and a built one with an unknown start are reported, through an
+implementation that does not repeat the mark and on a marked property.
 
 ## The plugin's index
 

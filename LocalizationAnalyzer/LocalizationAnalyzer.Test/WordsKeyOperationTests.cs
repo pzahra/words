@@ -19,7 +19,7 @@ namespace LocalizationAnalyzer.Test
 namespace PatTech.Localization
 {
     [System.AttributeUsage(System.AttributeTargets.Parameter | System.AttributeTargets.Property | System.AttributeTargets.Field)]
-    public class WordsKeyAttribute : System.Attribute { }
+    public class WordsKeyAttribute : System.Attribute { public bool Prefix { get; set; } }
 }
 ";
 
@@ -453,6 +453,50 @@ public static class C
                 Unknown(3, "nope.derived.created"),
                 Unknown(4, "nope.derived.with"),
                 Unknown(5, "nope.static.parameter"));
+        }
+
+        //a base is a key's start: a key itself, or what some key lies under, and never a
+        //stretch of letters that only begins one
+        [TestMethod]
+        public async Task AKeysBase_IsAKeyOrWhatAKeyLiesUnder()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public interface IRenderer
+{
+    string Render(string text, [WordsKey(Prefix = true)] string baseKey = null);
+}
+
+public class Renderer : IRenderer
+{
+    public string Render(string text, string baseKey = null) => text;
+    [WordsKey(Prefix = true)] public string Base { get; set; }
+
+    static void M(Renderer renderer, string name)
+    {
+        renderer.Render(""x"", ""material"");
+        renderer.Render(""x"", ""material.metals"");
+        renderer.Render(""x"", """");
+        renderer.Render(""x"");
+        renderer.Render(""x"", ""material."" + name);
+        renderer.Base = ""material"";
+
+        renderer.Render(""x"", {|#0:""materal""|});
+        renderer.Render(""x"", {|#1:""mat""|});
+        renderer.Render(""x"", {|#2:""material.metals.gold""|});
+        renderer.Render(""x"", {|#3:""a b""|});
+        renderer.Render(""x"", {|#4:""nope."" + name|});
+        renderer.Base = {|#5:""nope""|};
+    }
+}
+",
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(0).WithArguments("materal."),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(1).WithArguments("mat."),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(2).WithArguments("material.metals.gold."),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.InvalidKeyDiagnostic).WithLocation(3).WithArguments("a b"),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(4).WithArguments("nope."),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(5).WithArguments("nope."));
         }
     }
 }

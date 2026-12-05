@@ -385,7 +385,7 @@ namespace LocalizationAnalyzer
                 {
                     continue;
                 }
-                CheckValue(reporter, argument.Value, keys);
+                CheckValue(reporter, argument.Value, keys, IsKeyPrefix(parameter));
             }
         }
 
@@ -413,7 +413,7 @@ namespace LocalizationAnalyzer
 
             if (HasWordsKeyAttribute(target, receiver))
             {
-                CheckValue(reporter, assignment.Value, keys);
+                CheckValue(reporter, assignment.Value, keys, IsKeyPrefix(target));
             }
         }
 
@@ -424,6 +424,7 @@ namespace LocalizationAnalyzer
         private static void AnalyzeInitializer(OperationAnalysisContext context, ImmutableHashSet<string> keys)
         {
             var marked = false;
+            var prefix = false;
             IOperation value;
             switch (context.Operation)
             {
@@ -432,6 +433,7 @@ namespace LocalizationAnalyzer
                     foreach (var field in fields.InitializedFields)
                     {
                         marked |= HasWordsKeyAttribute(field);
+                        prefix |= IsKeyPrefix(field);
                     }
                     break;
                 case IPropertyInitializerOperation properties:
@@ -439,11 +441,13 @@ namespace LocalizationAnalyzer
                     foreach (var property in properties.InitializedProperties)
                     {
                         marked |= HasWordsKeyAttribute(property);
+                        prefix |= IsKeyPrefix(property);
                     }
                     break;
                 case IParameterInitializerOperation parameter:
                     value = parameter.Value;
                     marked = HasWordsKeyAttribute(parameter.Parameter);
+                    prefix = IsKeyPrefix(parameter.Parameter);
                     break;
                 default:
                     return;
@@ -451,7 +455,7 @@ namespace LocalizationAnalyzer
 
             if (marked)
             {
-                CheckValue(new Reporter(context), value, keys);
+                CheckValue(new Reporter(context), value, keys, prefix);
             }
         }
 
@@ -500,7 +504,7 @@ namespace LocalizationAnalyzer
                 var value = context.SemanticModel.GetOperation(written, context.CancellationToken);
                 if (value != null)
                 {
-                    CheckValue(reporter, value, keys);
+                    CheckValue(reporter, value, keys, IsKeyPrefix(symbol));
                 }
             }
         }
@@ -512,7 +516,7 @@ namespace LocalizationAnalyzer
         /// (concatenation/interpolation) can't be resolved, so it is only flagged when a determinable
         /// leading literal prefix matches no declared key.
         /// </summary>
-        private static void CheckValue(Reporter reporter, IOperation value, ImmutableHashSet<string> keys)
+        private static void CheckValue(Reporter reporter, IOperation value, ImmutableHashSet<string> keys, bool asBase = false)
         {
             value = Unconverted(value);
             switch (value)
@@ -520,27 +524,27 @@ namespace LocalizationAnalyzer
                 // an arm of a ?: or a switch and a side of a ?? are each a key, as written:
                 // the one the compiler would fold away among them
                 case IConditionalOperation conditional when conditional.WhenFalse != null:
-                    CheckValue(reporter, conditional.WhenTrue, keys);
-                    CheckValue(reporter, conditional.WhenFalse, keys);
+                    CheckValue(reporter, conditional.WhenTrue, keys, asBase);
+                    CheckValue(reporter, conditional.WhenFalse, keys, asBase);
                     return;
                 case ICoalesceOperation coalesce:
-                    CheckValue(reporter, coalesce.Value, keys);
-                    CheckValue(reporter, coalesce.WhenNull, keys);
+                    CheckValue(reporter, coalesce.Value, keys, asBase);
+                    CheckValue(reporter, coalesce.WhenNull, keys, asBase);
                     return;
                 case ISwitchExpressionOperation choice:
                     foreach (var arm in choice.Arms)
                     {
-                        CheckValue(reporter, arm.Value, keys);
+                        CheckValue(reporter, arm.Value, keys, asBase);
                     }
                     return;
                 case IArrayCreationOperation array when array.Initializer != null:
-                    CheckElements(reporter, array.Initializer.ElementValues, keys);
+                    CheckElements(reporter, array.Initializer.ElementValues, keys, asBase);
                     return;
                 case IArrayInitializerOperation initializer:
-                    CheckElements(reporter, initializer.ElementValues, keys);
+                    CheckElements(reporter, initializer.ElementValues, keys, asBase);
                     return;
                 case ICollectionExpressionOperation collection:
-                    CheckElements(reporter, collection.Elements, keys);
+                    CheckElements(reporter, collection.Elements, keys, asBase);
                     return;
                 case ISpreadOperation _:
                     // a spread brings in a collection made elsewhere
@@ -553,6 +557,19 @@ namespace LocalizationAnalyzer
                 // "" names no key on purpose: an inline or markup extension takes it to mean nothing
                 if (key.Length == 0)
                 {
+                    return;
+                }
+                // a base: itself a key, or what some key lies under
+                if (asBase)
+                {
+                    if (!WordsIniKeys.IsKeyName(key))
+                    {
+                        reporter.Report(Diagnostic.Create(InvalidKeyDiagnostic, PlaceOf(value), key));
+                    }
+                    else if (!keys.Contains(key) && !AnyKeyStartsWith(keys, key + "."))
+                    {
+                        reporter.Report(Diagnostic.Create(UnknownKeyPrefixDiagnostic, PlaceOf(value), key + "."));
+                    }
                     return;
                 }
                 if (!WordsIniKeys.IsKeyName(key))
@@ -580,11 +597,11 @@ namespace LocalizationAnalyzer
             }
         }
 
-        private static void CheckElements(Reporter reporter, ImmutableArray<IOperation> elements, ImmutableHashSet<string> keys)
+        private static void CheckElements(Reporter reporter, ImmutableArray<IOperation> elements, ImmutableHashSet<string> keys, bool asBase = false)
         {
             foreach (var element in elements)
             {
-                CheckValue(reporter, element, keys);
+                CheckValue(reporter, element, keys, asBase);
             }
         }
 
@@ -895,6 +912,62 @@ namespace LocalizationAnalyzer
                         }
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Whether a marked target takes a key's start, <c>[WordsKey(Prefix = true)]</c>: by its
+        /// own attribute, or, where it carries none, by that of the member it overrides or
+        /// implements.
+        /// </summary>
+        private static bool IsKeyPrefix(ISymbol symbol)
+        {
+            foreach (var attribute in symbol.GetAttributes())
+            {
+                var attributeClass = attribute.AttributeClass;
+                if (attributeClass is null
+                        || attributeClass.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) != WordsKeyAttributeName)
+                {
+                    continue;
+                }
+                foreach (var named in attribute.NamedArguments)
+                {
+                    if (named.Key == "Prefix"
+                            && named.Value.Kind != TypedConstantKind.Array
+                            && named.Value.Value is bool prefix
+                            && prefix)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            switch (symbol)
+            {
+                case IParameterSymbol parameter:
+                    foreach (var member in BaseMembers(parameter.ContainingSymbol, null))
+                    {
+                        var parameters = member is IMethodSymbol method
+                            ? method.Parameters
+                            : ((IPropertySymbol)member).Parameters;
+                        if (parameter.Ordinal < parameters.Length && IsKeyPrefix(parameters[parameter.Ordinal]))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                case IPropertySymbol property:
+                    foreach (var member in BaseMembers(property, null))
+                    {
+                        if (IsKeyPrefix(member))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                default:
+                    return false;
             }
         }
 
