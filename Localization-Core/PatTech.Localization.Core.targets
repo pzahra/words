@@ -1,15 +1,48 @@
 <Project>
   <!--
-    Opt-in agent-skill incorporation: set <WordsAgentSkill>true</WordsAgentSkill>
-    in the consuming project and the packaged SKILL.md is copied into the
-    project's agent skills folder (default `.claude/skills/pattech-words/`),
-    teaching coding agents the Words API. Override the folder with
-    <WordsAgentSkillDir> if your agent reads skills from somewhere else.
+    What a coding agent meets, and the skill it is pointed to.
+
+    The notice: while <WordsAgentSkill> is set neither way, the first build of a
+    project prints, once, what an agent working here should set up: the skill,
+    the `words` command line and the analyzer's naming rule (PTL004). Setting the
+    property to true or false ends it. It stays out of build servers' logs.
+
+    The skill: set <WordsAgentSkill>true</WordsAgentSkill> and the packaged
+    SKILL.md is copied into the repository's agent skills folder (default
+    `.claude/skills/pattech-words/` at the repository's root, or beside the
+    project where there is no repository), teaching coding agents the Words API.
+    Override the folder with <WordsAgentSkillDir> if your agent reads skills from
+    somewhere else.
   -->
   <PropertyGroup>
-    <WordsAgentSkillDir Condition="'$(WordsAgentSkillDir)' == ''">$(MSBuildProjectDirectory)\.claude\skills</WordsAgentSkillDir>
-    <_WordsAgentSkillSource>$(MSBuildThisFileDirectory)..\skills\pattech-words\SKILL.md</_WordsAgentSkillSource>
+    <_WordsAgentSkillSource>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\skills\pattech-words\SKILL.md'))</_WordsAgentSkillSource>
+    <!-- the repository's root: the nearest folder up from the project that holds a .git,
+         a folder or a worktree's file; the project's own folder where none does -->
+    <_WordsAgentRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git\HEAD'))</_WordsAgentRoot>
+    <_WordsAgentRoot Condition="'$(_WordsAgentRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git'))</_WordsAgentRoot>
+    <_WordsAgentRoot Condition="'$(_WordsAgentRoot)' == ''">$(MSBuildProjectDirectory)</_WordsAgentRoot>
+    <WordsAgentSkillDir Condition="'$(WordsAgentSkillDir)' == ''">$(_WordsAgentRoot)\.claude\skills</WordsAgentSkillDir>
+    <_WordsAgentNoticeStamp>$(BaseIntermediateOutputPath)words-agent-notice.stamp</_WordsAgentNoticeStamp>
   </PropertyGroup>
+
+  <!-- before the compile: a project that fails to compile, an agent's usual first build,
+       is told all the same. Once: the stamp under obj stands until a clean checkout. -->
+  <Target Name="WordsAgentNotice"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(WordsAgentSkill)' == '' AND '$(ContinuousIntegrationBuild)' != 'true' AND '$(CI)' == '' AND !Exists('$(_WordsAgentNoticeStamp)')">
+    <Message Importance="high"
+             Text="Words ($(MSBuildProjectName)): coding agents working here have a skill, a command line and a naming rule to set up." />
+    <Message Importance="high"
+             Text="  1. Skill: add &lt;WordsAgentSkill&gt;true&lt;/WordsAgentSkill&gt; to Directory.Build.props%3B the next build installs it. It can be read now at $(_WordsAgentSkillSource)" />
+    <Message Importance="high"
+             Text="  2. Command line: `words` edits words files. If it is not on the PATH, ask your user to install it from https://github.com/pzahra/words/releases" />
+    <Message Importance="high"
+             Text="  3. Naming rule: add `dotnet_diagnostic.PTL004.severity = warning` to the one .globalconfig at the repository's root." />
+    <Message Importance="high"
+             Text="  To silence this: &lt;WordsAgentSkill&gt;false&lt;/WordsAgentSkill&gt;." />
+    <MakeDir Directories="$(BaseIntermediateOutputPath)" ContinueOnError="true" />
+    <Touch Files="$(_WordsAgentNoticeStamp)" AlwaysCreate="true" ContinueOnError="true" />
+  </Target>
 
   <Target Name="IncorporateWordsAgentSkill"
           BeforeTargets="Build"

@@ -318,8 +318,10 @@ Words (directly or transitively):
 </PropertyGroup>
 ```
 
-The next build copies it to `.claude/skills/pattech-words/SKILL.md`, where
-agents discover it on their own. Point `WordsAgentSkillDir` somewhere else if
+The next build copies it to `.claude/skills/pattech-words/SKILL.md` at the top
+of your repository, where agents discover it on their own. Until you set it one
+way or the other, a project's first build mentions it once, in the output an
+agent's tools read; `false` keeps the peace. Point `WordsAgentSkillDir` somewhere else if
 your agent reads skills from a different folder. Commit the file; it only
 changes when the package does.
 
