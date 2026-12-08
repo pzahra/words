@@ -49,7 +49,8 @@ static string Missing(string key) => $"#{key}#";
 
 The other side of the lookup is the key. Mark a parameter, property or field
 with `[WordsKey]` and every constant string handed to it must be a key some
-words file declares — Words 1.5.0 marks its own, so `Words.Known["main.greetng"]`
+words file declares, or with `[WordsKey(Prefix = true)]` a base some declared
+key is or lies under — Words 1.5.0 marks its own, so `Words.Known["main.greetng"]`
 and `Words.FormatKnown("main.greetng", name)` are caught too. Add your ini as
 an AdditionalFile and a typo gets you:
 

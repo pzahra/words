@@ -481,6 +481,8 @@ public class Renderer : IRenderer
         renderer.Render(""x"");
         renderer.Render(""x"", ""material."" + name);
         renderer.Base = ""material"";
+        renderer.Render(""x"", ""material."");
+        renderer.Render(""x"", ""material.metals."");
 
         renderer.Render(""x"", {|#0:""materal""|});
         renderer.Render(""x"", {|#1:""mat""|});
@@ -497,6 +499,66 @@ public class Renderer : IRenderer
                 VerifyCS.Diagnostic(WordsKeyAnalyzer.InvalidKeyDiagnostic).WithLocation(3).WithArguments("a b"),
                 VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(4).WithArguments("nope."),
                 VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(5).WithArguments("nope."));
+        }
+
+        //a base's mark is found where the mark itself is: on a record's other half, and on
+        //the interface a receiver implements through a member it inherits
+        [TestMethod]
+        public async Task ABasesMark_IsFoundWhereTheMarkIs()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }
+
+public record Param([WordsKey(Prefix = true)] string Key);
+public record Prop([property: WordsKey(Prefix = true)] string Key);
+
+public interface IRenderer { void Render([WordsKey(Prefix = true)] string key); }
+public class Parent { public void Render(string key) { } }
+public class Child : Parent, IRenderer { }
+
+public class C
+{
+    static void M()
+    {
+        _ = new Param(""material"") with { Key = ""material"" };
+        _ = new Prop(""material"");
+        new Child().Render(""material"");
+
+        _ = new Prop({|#0:""materal""|});
+        new Child().Render({|#1:""materal""|});
+    }
+}
+",
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(0).WithArguments("materal."),
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(1).WithArguments("materal."));
+        }
+
+        //a + of one's own makes what it likes of its operands, so its left is no key's start
+        [TestMethod]
+        public async Task AnOperatorOfOnesOwn_IsNoConcatenation()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public class MenuKey
+{
+    public static string operator +(string name, MenuKey key) => ""material.metals"";
+}
+
+public class C
+{
+    static void Show([WordsKey] string key) { }
+
+    static void M(string name)
+    {
+        Show(""internal-name"" + new MenuKey());
+        Show({|#0:""nope."" + name|});
+    }
+}
+",
+                VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownKeyPrefixDiagnostic).WithLocation(0).WithArguments("nope."));
         }
     }
 }

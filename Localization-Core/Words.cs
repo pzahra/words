@@ -175,7 +175,7 @@ namespace PatTech.Localization {
 		/// </summary>
 		/// <param name="words">The dictionary to resolve references against.</param>
 		/// <param name="text">The template text to render.</param>
-		/// <param name="baseKey">Resolves relative references and selectors: <c>{&gt;.sub}</c> becomes <c>baseKey.sub</c>. The text is not taken for <c>baseKey</c>'s own words, so it may refer to <c>baseKey</c> itself.</param>
+		/// <param name="baseKey">Resolves relative references and selectors: <c>{&gt;.sub}</c> becomes <c>baseKey.sub</c>, and a dot after <c>baseKey</c> is not doubled. The text is not taken for <c>baseKey</c>'s own words, so it may refer to <c>baseKey</c> itself.</param>
 		/// <param name="args">Optional arguments for the selectors and <see cref="string.Format(string, object[])"/>; <see langword="null"/> or empty skips both.</param>
 		[return: NotNull, Localized]
 		public static string RenderText(
@@ -226,7 +226,7 @@ namespace PatTech.Localization {
 		/// </summary>
 		/// <param name="wordsProvider">The dictionary to resolve references against.</param>
 		/// <param name="text">The template text to render.</param>
-		/// <param name="baseKey">Resolves relative references: <c>{&gt;.sub}</c> becomes <c>baseKey.sub</c>. If <see langword="null"/> or empty, the leading dot is simply dropped.</param>
+		/// <param name="baseKey">Resolves relative references: <c>{&gt;.sub}</c> becomes <c>baseKey.sub</c>, and a dot after <c>baseKey</c> is not doubled. If <see langword="null"/> or empty, the leading dot is simply dropped.</param>
 		/// <param name="args">Optional arguments to fill its format items with, each formatted as <see cref="string.Format(string, object[])"/> formats it; <see langword="null"/> or empty fills none, and they show as written. A <c>{0#word}</c> selector needs the <see cref="IWords"/> overload.</param>
 		/// <returns>The rendered text; never <see langword="null"/>.</returns>
 		[return: NotNull, Localized]
@@ -247,9 +247,13 @@ namespace PatTech.Localization {
 		//key it is a form of, so a form's {>.sub} is its key's sub
 		private static string KeyOf(string entry) => entry.IndexOf('#') is > 0 and var mark ? entry[..mark] : entry;
 
-		//.sub under baseKey; with no base the dot is dropped
+		//.sub under baseKey; with no base the dot is dropped, as it is after a base that
+		//ends in one
 		private static string Relative(string key, string? baseKey)
-			=> !key.StartsWith('.') ? key : string.IsNullOrEmpty(baseKey) ? key[1..] : baseKey + key;
+			=> !key.StartsWith('.') ? key
+				: string.IsNullOrEmpty(baseKey) ? key[1..]
+				: baseKey.EndsWith('.') ? baseKey + key[1..]
+				: baseKey + key;
 
 		[return: Localized]
 		internal static string RenderCount(IWords words, string key, decimal count) {

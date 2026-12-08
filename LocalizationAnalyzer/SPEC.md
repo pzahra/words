@@ -998,8 +998,9 @@ mark answers to the one it overrides or implements, as for the mark itself.
 **The check.** A constant base must be a key name, and some declared key must be the base
 itself or lie under it, `base` or `base.…`: so `material` passes where `material.metals`
 is declared, with or without words of its own, and `materal`, `mat` and
-`material.metals.gold` are reported, as ``No words key starts with 'mat.'``. `""` and
-`null` name no base and pass. A base built at run time is checked by its fixed start, as
+`material.metals.gold` are reported, as ``No words key starts with 'mat.'``. A dot
+after the base is the same base: `material.` is `material`, as the runtime joins it.
+`""` and `null` name no base and pass. A base built at run time is checked by its fixed start, as
 a built key is.
 
 **Core's own.** `RenderText`'s `baseKey` is marked so in the commit that moves the pins,
@@ -1010,7 +1011,9 @@ the package*).
 under it pass, as do `""`, an argument left out and a built base with a known start; a
 misspelt base, one that only begins a key's first segment, one below every key, a base
 that is no key name and a built one with an unknown start are reported, through an
-implementation that does not repeat the mark and on a marked property.
+implementation that does not repeat the mark and on a marked property; a base with a
+dot after it passes as the base; the mark is found through a record's other half and a
+receiver's interface as the mark itself is.
 
 ## The plugin's index
 

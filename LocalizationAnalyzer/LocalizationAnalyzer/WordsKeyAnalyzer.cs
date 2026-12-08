@@ -385,7 +385,7 @@ namespace LocalizationAnalyzer
                 {
                     continue;
                 }
-                CheckValue(reporter, argument.Value, keys, IsKeyPrefix(parameter));
+                CheckValue(reporter, argument.Value, keys, IsKeyPrefix(parameter, receiver));
             }
         }
 
@@ -413,7 +413,7 @@ namespace LocalizationAnalyzer
 
             if (HasWordsKeyAttribute(target, receiver))
             {
-                CheckValue(reporter, assignment.Value, keys, IsKeyPrefix(target));
+                CheckValue(reporter, assignment.Value, keys, IsKeyPrefix(target, receiver));
             }
         }
 
@@ -559,9 +559,14 @@ namespace LocalizationAnalyzer
                 {
                     return;
                 }
-                // a base: itself a key, or what some key lies under
+                // a base: itself a key, or what some key lies under; a dot after it is the
+                // same base, the one its relatives are joined to
                 if (asBase)
                 {
+                    if (key.Length > 1 && key[key.Length - 1] == '.')
+                    {
+                        key = key.Substring(0, key.Length - 1);
+                    }
                     if (!WordsIniKeys.IsKeyName(key))
                     {
                         reporter.Report(Diagnostic.Create(InvalidKeyDiagnostic, PlaceOf(value), key));
@@ -675,7 +680,9 @@ namespace LocalizationAnalyzer
 
             switch (value)
             {
-                case IBinaryOperation binary when binary.OperatorKind == BinaryOperatorKind.Add:
+                // a + of one's own makes what it likes of its operands
+                case IBinaryOperation binary when binary.OperatorKind == BinaryOperatorKind.Add
+                        && (binary.OperatorMethod is null || binary.OperatorMethod.ContainingType?.SpecialType == SpecialType.System_String):
                     {
                         var left = Unconverted(binary.LeftOperand).ConstantValue;
                         if (left.HasValue && left.Value is string leftText)
@@ -916,11 +923,70 @@ namespace LocalizationAnalyzer
         }
 
         /// <summary>
-        /// Whether a marked target takes a key's start, <c>[WordsKey(Prefix = true)]</c>: by its
-        /// own attribute, or, where it carries none, by that of the member it overrides or
-        /// implements.
+        /// Whether a marked target takes a key's start, <c>[WordsKey(Prefix = true)]</c>: by the
+        /// mark it carries, or a record's other half carries, or, where neither carries one, by
+        /// that of the member it overrides or implements, for its own type or for
+        /// <paramref name="receiver"/>, as <see cref="HasWordsKeyAttribute"/> finds the mark.
         /// </summary>
-        private static bool IsKeyPrefix(ISymbol symbol)
+        private static bool IsKeyPrefix(ISymbol symbol, ITypeSymbol receiver = null)
+        {
+            var own = OwnKeyPrefix(symbol);
+            if (own.HasValue)
+            {
+                return own.Value;
+            }
+
+            switch (symbol)
+            {
+                case IParameterSymbol parameter:
+                    foreach (var member in BaseMembers(parameter.ContainingSymbol, receiver))
+                    {
+                        var parameters = member is IMethodSymbol method
+                            ? method.Parameters
+                            : ((IPropertySymbol)member).Parameters;
+                        if (parameter.Ordinal < parameters.Length && IsKeyPrefix(parameters[parameter.Ordinal], receiver))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                case IPropertySymbol property:
+                    foreach (var member in BaseMembers(property, receiver))
+                    {
+                        if (IsKeyPrefix(member, receiver))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// The <c>Prefix</c> of the mark <paramref name="symbol"/> or its record's other half
+        /// carries; none where neither carries a mark.
+        /// </summary>
+        private static bool? OwnKeyPrefix(ISymbol symbol)
+        {
+            var prefix = CarriedKeyPrefix(symbol);
+            if (prefix.HasValue)
+            {
+                return prefix;
+            }
+            foreach (var same in RecordMarks.Group(symbol))
+            {
+                prefix = CarriedKeyPrefix(same);
+                if (prefix.HasValue)
+                {
+                    return prefix;
+                }
+            }
+            return null;
+        }
+
+        private static bool? CarriedKeyPrefix(ISymbol symbol)
         {
             foreach (var attribute in symbol.GetAttributes())
             {
@@ -942,33 +1008,7 @@ namespace LocalizationAnalyzer
                 }
                 return false;
             }
-
-            switch (symbol)
-            {
-                case IParameterSymbol parameter:
-                    foreach (var member in BaseMembers(parameter.ContainingSymbol, null))
-                    {
-                        var parameters = member is IMethodSymbol method
-                            ? method.Parameters
-                            : ((IPropertySymbol)member).Parameters;
-                        if (parameter.Ordinal < parameters.Length && IsKeyPrefix(parameters[parameter.Ordinal]))
-                        {
-                            return true;
-                        }
-                    }
-                    return false;
-                case IPropertySymbol property:
-                    foreach (var member in BaseMembers(property, null))
-                    {
-                        if (IsKeyPrefix(member))
-                        {
-                            return true;
-                        }
-                    }
-                    return false;
-                default:
-                    return false;
-            }
+            return null;
         }
 
         private static bool HasOwnWordsKeyAttribute(ISymbol symbol)

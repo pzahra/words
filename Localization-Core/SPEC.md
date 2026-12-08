@@ -609,7 +609,8 @@ So a key that selects its own forms renders the circular mark wherever it is
 referred to, while a form may still refer to its key's plain value
 (`value#other={>item}s`). `RenderText`'s text is the caller's, not its base
 key's words: the base key anchors its relatives and nothing else, so the text
-may refer to that key or select among its forms, given arguments or not.
+may refer to that key or select among its forms, given arguments or not. A dot
+after the base key is not doubled: `menu.` anchors `{>.open}` as `menu` does.
 
 The pass reads each brace once (*One pass for every brace*), so an escaped brace
 is one brace, formatted or not: `{{0#word}` is a brace and text, no selector, and
@@ -686,7 +687,7 @@ reference, chained twice, through a selector, the count indexer, a
 picks from its own sub-key; a key referring to one that selects its own forms
 renders the circular mark, while a form may refer to its plain value; an
 escaped selector is none; `RenderText` given arguments may refer to its base key
-and select its forms. `FormatByName` fills a `null` with nothing on every path
+and select its forms, and a base key with a dot after it is the same base. `FormatByName` fills a `null` with nothing on every path
 and reads a dictionary, of any value type and one's own too, by its values; `RenderKey` with
 arguments reads the provider as it does without; a template an `IWords` of
 one's own answers still selects, its `{{` one brace, and selecting

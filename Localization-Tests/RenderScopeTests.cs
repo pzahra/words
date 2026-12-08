@@ -141,6 +141,15 @@ public class RenderScopeTests {
 	}
 
 	[Fact]
+	public void ABaseKey_WithADotAfterIt_IsTheSameBase() {
+		var en = In("en");
+
+		Assert.Equal("the box with a lid", en.RenderText("{>.place}", "sentence"));
+		Assert.Equal("the box with a lid", en.RenderText("{>.place}", "sentence."));
+		Assert.Equal("the box with a lid", Words.RenderText(en.Provider, "{>.place}", "sentence."));
+	}
+
+	[Fact]
 	public void AnEscapedSelector_IsNoSelector() {
 		var en = WordsBuilder.Create().LoadString("[word]\nvalue=word\nvalue#other=words\n\n[escaped]\nvalue={{0#word}\n").ToWords("en");
 

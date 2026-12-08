@@ -15,7 +15,8 @@ namespace PatTech.Localization
 	/// enlists the target in analyzer rule <c>PTL002</c> ("Unknown words key"): a
 	/// compile-time-constant string supplied to the target must be a key declared in a
 	/// words file made available to the compilation as an AdditionalFile, or the
-	/// analyzer reports a warning. A words file is <c>words.ini</c>, or any name that
+	/// analyzer reports a warning; a target marked <see cref="Prefix"/> takes a base
+	/// instead. A words file is <c>words.ini</c>, or any name that
 	/// ends in <c>-words.ini</c>. The Rider plugin (WordsXaml) uses the same marker to
 	/// offer key completion and tooltips in a string literal at these sites, a member
 	/// that overrides or implements a marked one included.
@@ -42,7 +43,7 @@ namespace PatTech.Localization
 		/// that relative references are resolved against, as <c>RenderText</c>'s
 		/// <c>baseKey</c> is. The analyzer then asks only that some declared key is the
 		/// base itself or lies under it, so a base with no words of its own passes and a
-		/// misspelt one does not.
+		/// misspelt one does not. A dot after the base is the same base.
 		/// </summary>
 		public bool Prefix { get; set; }
 	}
