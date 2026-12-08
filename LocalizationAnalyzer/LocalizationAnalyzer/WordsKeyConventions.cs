@@ -23,15 +23,18 @@ namespace LocalizationAnalyzer
     {
         public WordsIniHeader Header { get; }
         public WordsKeyConvention Convention { get; }
+        /// <summary>For a near-duplicate, the name up to the segment written two ways.</summary>
+        public string Own { get; }
         /// <summary>The name it differs from only by spelling, for a near-duplicate.</summary>
         public string Other { get; }
         /// <summary>How many segments the name has, for one too deep.</summary>
         public int Segments { get; }
 
-        public WordsKeyProblem(WordsIniHeader header, WordsKeyConvention convention, string other = null, int segments = 0)
+        public WordsKeyProblem(WordsIniHeader header, WordsKeyConvention convention, string own = null, string other = null, int segments = 0)
         {
             Header = header;
             Convention = convention;
+            Own = own;
             Other = other;
             Segments = segments;
         }
@@ -156,7 +159,7 @@ namespace LocalizationAnalyzer
                             // one name written two ways: that says more than which way is off
                             if (told.Add("n\n" + name) && near is null)
                             {
-                                near = new WordsKeyProblem(header, WordsKeyConvention.NearDuplicates, parent.Length == 0 ? other : parent + "." + other);
+                                near = new WordsKeyProblem(header, WordsKeyConvention.NearDuplicates, name, parent.Length == 0 ? other : parent + "." + other);
                             }
                         }
                         else
@@ -204,18 +207,19 @@ namespace LocalizationAnalyzer
         /// <summary>
         /// The sibling a segment differs from only by spelling, where the segment is the one
         /// off its folded form: the folded spelling if a key writes it, else the first other.
-        /// The spelling that keeps the conventions is not the one reported.
+        /// The spelling that keeps the conventions is not the one reported; a folded spelling
+        /// that breaks them, <c>save-</c> beside <c>save_</c>, is off as the other is.
         /// </summary>
         private static string NearDuplicateOf(string segment, string parent, Dictionary<string, SortedSet<string>> siblings)
         {
             var folded = Fold(segment);
-            if (segment == folded
+            if (segment == folded && !MisjoinsWords(folded)
                     || !siblings.TryGetValue(parent + "\n" + folded, out var spellings)
                     || spellings.Count < 2)
             {
                 return null;
             }
-            if (spellings.Contains(folded))
+            if (folded != segment && spellings.Contains(folded))
             {
                 return folded;
             }

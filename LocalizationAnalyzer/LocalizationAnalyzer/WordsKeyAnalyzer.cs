@@ -328,7 +328,7 @@ namespace LocalizationAnalyzer
                         context.ReportDiagnostic(Diagnostic.Create(OddCharacterKeyDiagnostic, location, key));
                         break;
                     case WordsKeyConvention.NearDuplicates:
-                        context.ReportDiagnostic(Diagnostic.Create(NearDuplicateKeyDiagnostic, location, key, problem.Other));
+                        context.ReportDiagnostic(Diagnostic.Create(NearDuplicateKeyDiagnostic, location, problem.Own, problem.Other));
                         break;
                     case WordsKeyConvention.Depth:
                         context.ReportDiagnostic(Diagnostic.Create(DeepKeyDiagnostic, location, key, problem.Segments));
@@ -763,7 +763,9 @@ namespace LocalizationAnalyzer
         {
             /// <summary>0 while not found, 1 marked, 2 not.</summary>
             public int Own;
-            public ConcurrentDictionary<ITypeSymbol, bool> ByReceiver;
+            // held weakly as the member is: a member from a referenced assembly outlives the
+            // compilation, and a receiver from source must not keep that one alive
+            public ConditionalWeakTable<ITypeSymbol, object> ByReceiver;
         }
 
         // The table holds its symbols weakly and their answers beside them, so it keeps no
@@ -809,13 +811,8 @@ namespace LocalizationAnalyzer
 
             var byReceiver = LazyInitializer.EnsureInitialized(
                 ref answers.ByReceiver,
-                () => new ConcurrentDictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default));
-            if (!byReceiver.TryGetValue(asked, out var marked))
-            {
-                marked = FindWordsKeyAttribute(symbol, receiver);
-                byReceiver[asked] = marked;
-            }
-            return marked;
+                () => new ConditionalWeakTable<ITypeSymbol, object>());
+            return (bool)byReceiver.GetValue(asked, _ => FindWordsKeyAttribute(symbol, receiver));
         }
 
         /// <summary>The walk <see cref="HasWordsKeyAttribute"/> keeps the answer of.</summary>

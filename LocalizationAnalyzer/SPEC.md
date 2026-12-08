@@ -165,7 +165,8 @@ marked `out` hands out localized text as a marked return does, so
 collection's texts, localized when the collection is. A pattern's variable is the value
 it matched, where the pattern is the whole match: `if (title is { } text)`, an arm
 `{ Length: > 0 } text => text`. An array or a collection a local holds is also what fills
-it after: an element assigned, `lines[0] = text`, and a one-argument `Add`. Within one
+it after: an element assigned, `lines[0] = text`, and a one-argument `Add`, through a
+`!` as well, `lines!.Add(text)`. Within one
 value a local is judged once, however many paths reach it. They are looked for in the block that
 declares the local, or, where no block does, in the expression body, the lambda or the
 top-level statements it lives in. A local with none of them in sight is not localized,
@@ -760,7 +761,8 @@ conventions after its `$`.
 A segment may start with a digit (`errors.404`), and a key may stand alone in one segment
 (`greeting`): neither is a convention here. Nor is a name's length.
 
-**The messages** give the full name and say which convention and why:
+**The messages** give the full name, a near-duplicate's the name up to the segment
+written two ways, and say which convention and why:
 ``'Main.Title' has an uppercase letter; keys are compared case and all, and the
 convention is lowercase``, ``'file.save_as' has a '_', or a '-' that joins no two words;
 the convention is one '-' between words``, ``'café.titre' has a character outside a-z,

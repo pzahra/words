@@ -1196,6 +1196,16 @@ namespace LocalizationAnalyzer
         /// what fills an array or a collection it holds, and what <c>out</c> arguments fill it.
         /// With them, each local's verdict once it is reached.
         /// </summary>
+        /// <summary>The expression under the <c>!</c>s that only quiet a nullable warning: <c>lines!</c> is <c>lines</c>.</summary>
+        private static ExpressionSyntax Unforgiven(ExpressionSyntax expression)
+        {
+            while (expression is PostfixUnaryExpressionSyntax forgiven && forgiven.IsKind(SyntaxKind.SuppressNullableWarningExpression))
+            {
+                expression = forgiven.Operand;
+            }
+            return expression;
+        }
+
         private sealed class ScopeFacts
         {
             public readonly Dictionary<ISymbol, LocalFacts> Locals = new Dictionary<ISymbol, LocalFacts>(SymbolEqualityComparer.Default);
@@ -1370,7 +1380,7 @@ namespace LocalizationAnalyzer
                             || assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
                         {
                             // lines[0] = text fills the array the local holds
-                            var assigned = assignment.Left is ElementAccessExpressionSyntax slot ? slot.Expression : assignment.Left;
+                            var assigned = Unforgiven(assignment.Left is ElementAccessExpressionSyntax slot ? Unforgiven(slot.Expression) : assignment.Left);
                             if (assigned is IdentifierNameSyntax
                                     && semanticModel.GetSymbolInfo(assigned, cancellationToken).Symbol is ILocalSymbol target)
                             {
@@ -1383,9 +1393,9 @@ namespace LocalizationAnalyzer
                             when adding.ArgumentList.Arguments.Count == 1
                             && adding.Expression is MemberAccessExpressionSyntax added
                             && added.Name.Identifier.ValueText == "Add"
-                            && added.Expression is IdentifierNameSyntax:
+                            && Unforgiven(added.Expression) is IdentifierNameSyntax:
                         {
-                            if (semanticModel.GetSymbolInfo(added.Expression, cancellationToken).Symbol is ILocalSymbol target)
+                            if (semanticModel.GetSymbolInfo(Unforgiven(added.Expression), cancellationToken).Symbol is ILocalSymbol target)
                             {
                                 facts.Of(target).Sources.Add(adding.ArgumentList.Arguments[0].Expression);
                             }

@@ -79,7 +79,8 @@ and PTL003 stay quiet.
 
 There is a fourth rule for those who want their keys tidy. PTL004 holds a declared
 key's name to five conventions: lowercase, one `-` between words, only `a` to `z`,
-`0` to `9` and `-`, no two names that differ only by case or by `-` and `_`, and at
+`0` to `9` and `-`, no two segments under one parent that differ only by case or by
+`-` and `_`, and at
 most five segments. It is off until you ask, in a `.globalconfig` at your root:
 
 ``` ini

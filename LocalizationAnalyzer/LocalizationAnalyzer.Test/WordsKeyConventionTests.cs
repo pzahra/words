@@ -182,14 +182,20 @@ value=x
 value=another file's spelling counts
 [{|#4:tool.zoom_In|}]
 value=neither spelling keeps the conventions, so each names the other
+[{|#5:file.save-|}]
+value=a folded spelling off the conventions is no exemption
+[{|#6:file.save_|}]
+value=x
 "),
             },
                 null,
                 Near(0, "file.save_as", "file.save-as"),
                 Near(1, "Main", "main"),
                 Near(2, "tool.Zoom_in", "tool.zoom_In"),
-                Near(3, "File.print", "file"),
-                Near(4, "tool.zoom_In", "tool.Zoom_in"));
+                Near(3, "File", "file"),
+                Near(4, "tool.zoom_In", "tool.Zoom_in"),
+                Near(5, "file.save-", "file.save_"),
+                Near(6, "file.save_", "file.save-"));
         }
 
         //a section of an .editorconfig that matches the file says which conventions it keeps;

@@ -52,6 +52,35 @@ public partial class T
             await VerifyCS.VerifyAnalyzerAsync(source);
         }
 
+        //a ! only quiets a nullable warning: lines!.Add and lines![0] fill the local all the same
+        [TestMethod]
+        public async Task AWriteThroughANullForgiving_FillsTheLocal()
+        {
+            var source = @"
+#nullable enable
+public partial class T
+{
+    static void Show([PatTech.Localization.Localized] System.Collections.Generic.List<string> value) { }
+    static void Each([PatTech.Localization.Localized] string[] value) { }
+
+    static void M()
+    {
+        var lines = new System.Collections.Generic.List<string> { Loc };
+        lines!.Add(Plain);
+        Show({|#0:lines|});
+
+        var words = new[] { Loc };
+        words![0] = Plain;
+        Each({|#1:words|});
+    }
+}
+" + Boilerplate;
+            await VerifyCS.VerifyAnalyzerAsync(
+                    source,
+                    VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(0).WithArguments("value", "Show"),
+                    VerifyCS.Diagnostic(LocalizationAnalyzer.MethodParameterDiagnostic).WithLocation(1).WithArguments("value", "Each"));
+        }
+
         [TestMethod]
         public async Task LocalHoldingNonLocalizedValue_IsFlagged()
         {
