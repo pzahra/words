@@ -36,8 +36,11 @@ through untouched: no text at all isn't text you forgot to translate.
 
 An array is its elements, each one checked. And `[return: Localized]` is a promise
 that is kept: what the method returns must be localized too, and so must what a
-marked property's getter returns. A member that makes its own text, a lookup or a
-renderer, says so and is taken at its word:
+marked property's getter returns. What is checked is text, a `string` or strings
+written out in an array or a collection; anything else returned, a `Task<string>`
+made by hand, a query, an array held in a variable, is taken at the mark's word. A
+member that makes its own text, a lookup or a renderer, says so and is taken at its
+word:
 
 ``` csharp
 [return: Localized(Origin = true)]

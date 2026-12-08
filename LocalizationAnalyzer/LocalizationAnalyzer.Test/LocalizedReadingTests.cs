@@ -281,6 +281,64 @@ public class C
                 Shown(0), Shown(1));
         }
 
+        //a switch statement's case pattern is the value switched on, as an is pattern's is
+        [TestMethod]
+        public async Task ACasePatternsVariable_IsTheValueSwitchedOn()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public class C
+{
+    [Localized] static string Marked { get; set; }
+    static string Unmarked { get; set; }
+
+    static void M()
+    {
+        switch (Marked)
+        {
+            case string text: Sink.Show(text); break;
+        }
+        switch (Unmarked)
+        {
+            case { Length: > 0 } raw: Sink.Show({|#0:raw|}); break;
+        }
+    }
+}
+",
+                Shown(0));
+        }
+
+        //only the framework's ConfigureAwait is the task awaited another way: a method of the
+        //name on a type of one's own answers to its own mark
+        [TestMethod]
+        public async Task AConfigureAwaitOfOnesOwn_AnswersToItsOwnMark()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public class Translated
+{
+    [return: Localized(Origin = true)] public string ConfigureAwait(bool flag) => ""Ouvrir"";
+}
+
+public class Raw
+{
+    public string ConfigureAwait(bool flag) => ""raw"";
+}
+
+public class C
+{
+    static void M(Translated translated, [Localized] Raw raw)
+    {
+        Sink.Show(translated.ConfigureAwait(false));
+        Sink.Show({|#0:raw.ConfigureAwait(false)|});
+    }
+}
+",
+                Shown(0));
+        }
+
         //an array or a collection a local holds is what it was made with and what fills it after
         [TestMethod]
         public async Task ALocalsArray_IsWhatItWasMadeWith_AndWhatFillsIt()

@@ -420,12 +420,13 @@ namespace LocalizationAnalyzer
             IPropertySymbol property = null;
             if (method.MethodKind == MethodKind.PropertyGet && method.AssociatedSymbol is IPropertySymbol owner)
             {
+                // a getter's own mark, or its property's, is told as the property's getter
                 mark = OwnMark(method.GetReturnTypeAttributes());
                 if (mark == Mark.None)
                 {
                     mark = MarkOf(owner);
-                    property = mark == Mark.None ? null : owner;
                 }
+                property = mark == Mark.None ? null : owner;
                 if (mark == Mark.None)
                 {
                     mark = ReturnMarkOf(method);
@@ -435,19 +436,49 @@ namespace LocalizationAnalyzer
             {
                 mark = ReturnMarkOf(method);
             }
-            if (mark != Mark.Plain || !IsText(returned))
+            if (mark != Mark.Plain)
             {
                 return;
             }
 
-            foreach (var node in Unlocalized(returned, context.CancellationToken))
+            foreach (var part in TextParts(returned))
             {
-                context.ReportDiagnostic(property is null
-                    ? Diagnostic.Create(ReturnDiagnostic, node.GetLocation(), GetMethodName(method))
-                    : Diagnostic.Create(
-                            GetterDiagnostic,
-                            node.GetLocation(),
-                            property.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)));
+                foreach (var node in Unlocalized(part, context.CancellationToken))
+                {
+                    context.ReportDiagnostic(property is null
+                        ? Diagnostic.Create(ReturnDiagnostic, node.GetLocation(), GetMethodName(method))
+                        : Diagnostic.Create(
+                                GetterDiagnostic,
+                                node.GetLocation(),
+                                property.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The parts of a returned value that are text the rule can read, each arm of a
+        /// <c>?:</c>, a <c>??</c> or a switch taken on its own: an arm that is no text, a number
+        /// or a held array, is taken at the mark's word, as a whole return of it would be.
+        /// </summary>
+        private static IEnumerable<IOperation> TextParts(IOperation returned)
+        {
+            var inner = returned;
+            while (inner is IConversionOperation conversion)
+            {
+                inner = conversion.Operand;
+            }
+            switch (inner)
+            {
+                case IConditionalOperation conditional:
+                    return conditional.WhenFalse is null
+                        ? TextParts(conditional.WhenTrue)
+                        : TextParts(conditional.WhenTrue).Concat(TextParts(conditional.WhenFalse));
+                case ICoalesceOperation coalesce:
+                    return TextParts(coalesce.Value).Concat(TextParts(coalesce.WhenNull));
+                case ISwitchExpressionOperation choice:
+                    return choice.Arms.SelectMany(arm => TextParts(arm.Value));
+                default:
+                    return IsText(inner) ? new[] { returned } : Enumerable.Empty<IOperation>();
             }
         }
 
@@ -458,27 +489,6 @@ namespace LocalizationAnalyzer
         /// </summary>
         private static bool IsText(IOperation returned)
         {
-            while (returned is IConversionOperation conversion)
-            {
-                returned = conversion.Operand;
-            }
-            switch (returned)
-            {
-                case IConditionalOperation conditional:
-                    return IsText(conditional.WhenTrue) || conditional.WhenFalse != null && IsText(conditional.WhenFalse);
-                case ICoalesceOperation coalesce:
-                    return IsText(coalesce.Value) || IsText(coalesce.WhenNull);
-                case ISwitchExpressionOperation choice:
-                    foreach (var arm in choice.Arms)
-                    {
-                        if (IsText(arm.Value))
-                        {
-                            return true;
-                        }
-                    }
-                    return false;
-            }
-
             var type = returned.Type;
             if (type != null && type.SpecialType == SpecialType.System_String)
             {
@@ -1119,8 +1129,11 @@ namespace LocalizationAnalyzer
                         {
                             return true;
                         }
-                        // task.ConfigureAwait(false) is the task, awaited another way
-                        if (symbol.Name == "ConfigureAwait" && invocation.Expression is MemberAccessExpressionSyntax configured)
+                        // task.ConfigureAwait(false) is the task, awaited another way: the framework's,
+                        // on a task, a value task or an async stream, not any method of the name
+                        if (symbol.Name == "ConfigureAwait"
+                                && symbol.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks"
+                                && invocation.Expression is MemberAccessExpressionSyntax configured)
                         {
                             return IsLocalizationError(semanticModel, configured.Expression, cancellationToken, visited);
                         }
@@ -1207,10 +1220,13 @@ namespace LocalizationAnalyzer
             public bool FilledRaw;
         }
 
-        // A scope's facts, found at the first local traced in it. The table holds the scope's
-        // node weakly and the facts beside it, so it keeps no compilation alive
+        // A scope's facts, found at the first local traced in it, kept per compilation: the IDE
+        // hands an unchanged tree's nodes to the next compilation, and the facts name the locals
+        // of the one they were gathered in. Both tables hold their keys weakly, so they keep no
+        // compilation alive
 #pragma warning disable RS1008
-        private static readonly ConditionalWeakTable<SyntaxNode, ScopeFacts> Scopes = new ConditionalWeakTable<SyntaxNode, ScopeFacts>();
+        private static readonly ConditionalWeakTable<Compilation, ConditionalWeakTable<SyntaxNode, ScopeFacts>> Scopes
+            = new ConditionalWeakTable<Compilation, ConditionalWeakTable<SyntaxNode, ScopeFacts>>();
 #pragma warning restore RS1008
 
         /// <summary>
@@ -1255,6 +1271,12 @@ namespace LocalizationAnalyzer
                     else if (pattern.Parent is SwitchExpressionArmSyntax arm && arm.Parent is SwitchExpressionSyntax choice)
                     {
                         sources.Add(choice.GoverningExpression);
+                    }
+                    else if (pattern.Parent is CasePatternSwitchLabelSyntax label
+                        && label.Parent is SwitchSectionSyntax section
+                        && section.Parent is SwitchStatementSyntax statement)
+                    {
+                        sources.Add(statement.Expression);
                     }
                 }
                 if (scope is null)
@@ -1327,7 +1349,8 @@ namespace LocalizationAnalyzer
         /// </summary>
         private static ScopeFacts FactsOf(SyntaxNode scope, SemanticModel semanticModel, CancellationToken cancellationToken)
         {
-            if (Scopes.TryGetValue(scope, out var known))
+            var scopes = Scopes.GetValue(semanticModel.Compilation, _ => new ConditionalWeakTable<SyntaxNode, ScopeFacts>());
+            if (scopes.TryGetValue(scope, out var known))
             {
                 return known;
             }
@@ -1400,7 +1423,7 @@ namespace LocalizationAnalyzer
                         }
                 }
             }
-            return Scopes.GetValue(scope, _ => facts);
+            return scopes.GetValue(scope, _ => facts);
         }
 
         /// <summary>

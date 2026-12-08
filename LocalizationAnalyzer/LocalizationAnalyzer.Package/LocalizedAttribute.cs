@@ -22,7 +22,10 @@ namespace PatTech.Localization
 	/// method marked <c>[return: Localized]</c> returns, each value a marked
 	/// property's getter returns, and each value a method assigns to its marked
 	/// <c>out</c> parameter must be localized, and a call to the method or a read of
-	/// the property counts as localized in turn. A member that makes its own text,
+	/// the property counts as localized in turn. What is checked is text, a
+	/// <c>string</c> or strings written out in an array or a collection; anything else
+	/// returned, a <c>Task&lt;string&gt;</c> made by hand, a query, an array held in a
+	/// variable, is taken at the mark's word. A member that makes its own text,
 	/// a lookup, a renderer, a join of labels it vouches for, says so with
 	/// <see cref="Origin"/>, and is not checked.
 	/// </para>

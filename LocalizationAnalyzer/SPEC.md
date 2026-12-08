@@ -949,6 +949,8 @@ array or a collection, and its `out` arguments are gathered by the local they fi
 the semantic model is asked only where a name stands, since nothing else can be a local.
 A local's verdict is kept with its scope, for the compilation, unless it was reached past
 a cycle of assignments that had to be cut, where it may have taken a raw local on trust.
+The facts are kept per compilation, not per tree: the IDE hands an unchanged tree to the
+next compilation, and facts gathered in the last one name that one's locals.
 Within one value a local is judged once however many paths reach it. The top-level
 statements are a scope of their own, and the types under them no part of it.
 

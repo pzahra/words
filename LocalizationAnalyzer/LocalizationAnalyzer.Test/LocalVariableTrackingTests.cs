@@ -1,4 +1,10 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
 using System.Threading.Tasks;
 using VerifyCS = LocalizationAnalyzer.Test.CSharpAnalyzerVerifier<
     LocalizationAnalyzer.LocalizationAnalyzer>;
@@ -103,6 +109,40 @@ public partial class T
 }
 " + Boilerplate;
             await VerifyCS.VerifyAnalyzerAsync(source);
+        }
+
+        //the IDE hands an unchanged tree to the next compilation: what was found for its locals
+        //in the last one names that one's locals, and must not stand for this one's
+        [TestMethod]
+        public async Task AnUnchangedTree_InTheNextCompilation_IsTracedAgain()
+        {
+            var tree = CSharpSyntaxTree.ParseText(@"
+public partial class T
+{
+    static void Fill([PatTech.Localization.Localized(Origin = true)] out string s) { s = Loc; }
+    static void Good() { Fill(out var s); Test(s, null); }
+    static void Raw() { string s = Loc; s = ""raw""; Test(s, null); }
+}
+" + Boilerplate);
+            var first = CSharpCompilation.Create(
+                "Probe",
+                new[] { tree },
+                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var next = first.AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Other { }"));
+
+            var before = await Reported(first);
+            CollectionAssert.AreEqual(new List<int> { 5 }, before);
+            CollectionAssert.AreEqual(before, await Reported(next));
+        }
+
+        //the lines PTL001 reports on
+        private static async Task<List<int>> Reported(Compilation compilation)
+        {
+            var diagnostics = await compilation
+                .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new LocalizationAnalyzer()))
+                .GetAnalyzerDiagnosticsAsync();
+            return diagnostics.Select(d => d.Location.GetLineSpan().StartLinePosition.Line).OrderBy(line => line).ToList();
         }
     }
 }

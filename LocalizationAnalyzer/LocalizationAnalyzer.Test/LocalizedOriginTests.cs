@@ -455,7 +455,26 @@ public class C
     }
 }
 ",
-                Getter(0, "Plain.Title"), Return(1, "get_Marked"));
+                Getter(0, "Plain.Title"), Getter(1, "C.Marked"));
+        }
+
+        //an arm that is no text, a number or a held array, is taken at the mark's word, as a
+        //whole return of it would be; the text arms beside it are still checked
+        [TestMethod]
+        public async Task AReturnsArmThatIsNoText_IsTakenAtTheMarksWord()
+        {
+            await Verify(@"
+using PatTech.Localization;
+
+public class C
+{
+    [return: Localized] static object Mixed(bool b) => b ? Source.Text() : 42;
+    [return: Localized] static string[] Lines(bool b, string[] held) => b ? new[] { Source.Text() } : held;
+    [return: Localized] static object Switched(int n) => n switch { 0 => Source.Text(), _ => n };
+    [return: Localized] static object Raw(bool b) => b ? {|#0:""Raw arm""|} : 42;
+}
+",
+                Return(0, "Raw"));
         }
 
         [TestMethod]
