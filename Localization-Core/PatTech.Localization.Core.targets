@@ -2,57 +2,104 @@
   <!--
     What a coding agent meets, and the skill it is pointed to.
 
-    The notice: while <WordsAgentSkill> is set neither way, the first build of a
-    project prints, once, what an agent working here should set up: the skill,
-    the `words` command line and the analyzer's naming rule (PTL004). Setting the
-    property to true or false ends it. It stays out of build servers' logs.
+    The notice: while <WordsAgentSkill> is set neither way, a build prints, once a
+    repository, what an agent working here should set up: the skill, the `words`
+    command line and the analyzer's naming rule (PTL004). Setting the property to
+    true or false ends it; a clean brings it back. It stays out of build servers' logs.
 
     The skill: set <WordsAgentSkill>true</WordsAgentSkill> and the packaged
     SKILL.md is copied into the repository's agent skills folder (default
     `.claude/skills/pattech-words/` at the repository's root, or beside the
     project where there is no repository), teaching coding agents the Words API.
+    The file is the package's: it is brought up to the package's at each build.
     Override the folder with <WordsAgentSkillDir> if your agent reads skills from
     somewhere else.
   -->
   <PropertyGroup>
     <_WordsAgentSkillSource>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\skills\pattech-words\SKILL.md'))</_WordsAgentSkillSource>
+    <_WordsAgentSkill>$(WordsAgentSkill.Trim())</_WordsAgentSkill>
+    <!-- true, false, or neither: unset, or a value that says neither, which is told so -->
+    <_WordsAgentSkillSays Condition="'$(_WordsAgentSkill)' == 'true'">true</_WordsAgentSkillSays>
+    <_WordsAgentSkillSays Condition="'$(_WordsAgentSkill)' == 'false'">false</_WordsAgentSkillSays>
+
     <!-- the repository's root: the nearest folder up from the project that holds a .git,
-         a folder or a worktree's file; the project's own folder where none does -->
-    <_WordsAgentRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git\HEAD'))</_WordsAgentRoot>
-    <_WordsAgentRoot Condition="'$(_WordsAgentRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git'))</_WordsAgentRoot>
+         a folder or the file a worktree or a submodule has, whichever is nearer, so a
+         worktree inside another checkout is its own; the project's folder where none is -->
+    <_WordsAgentRootByFolder>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git/HEAD'))</_WordsAgentRootByFolder>
+    <_WordsAgentRootByFile>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git'))</_WordsAgentRootByFile>
+    <_WordsAgentRoot>$(_WordsAgentRootByFolder)</_WordsAgentRoot>
+    <_WordsAgentRoot Condition="$(_WordsAgentRootByFile.Length) &gt; $(_WordsAgentRootByFolder.Length)">$(_WordsAgentRootByFile)</_WordsAgentRoot>
     <_WordsAgentRoot Condition="'$(_WordsAgentRoot)' == ''">$(MSBuildProjectDirectory)</_WordsAgentRoot>
     <WordsAgentSkillDir Condition="'$(WordsAgentSkillDir)' == ''">$(_WordsAgentRoot)\.claude\skills</WordsAgentSkillDir>
-    <_WordsAgentNoticeStamp>$(BaseIntermediateOutputPath)words-agent-notice.stamp</_WordsAgentNoticeStamp>
+    <_WordsAgentSkillTarget>$(WordsAgentSkillDir)\pattech-words\SKILL.md</_WordsAgentSkillTarget>
+
+    <!-- where a repository's showings of the notice are counted, a folder apiece:
+         outside the repository, where nothing commits it, under a name made from its
+         root. And the project's own mark that it has built since its last clean -->
+    <_WordsAgentNoticeShown>$([System.IO.Path]::GetTempPath())words-agent-notice\$([MSBuild]::StableStringHash('$(_WordsAgentRoot.ToLowerInvariant())'))</_WordsAgentNoticeShown>
+    <_WordsAgentNoticeSeen>$(BaseIntermediateOutputPath)words-agent-notice.seen</_WordsAgentNoticeSeen>
+    <_WordsAgentOnServer Condition="'$(ContinuousIntegrationBuild)' == 'true' OR '$(CI)' != '' OR '$(TF_BUILD)' != '' OR '$(TEAMCITY_VERSION)' != '' OR '$(JENKINS_URL)' != ''">true</_WordsAgentOnServer>
   </PropertyGroup>
 
   <!-- before the compile: a project that fails to compile, an agent's usual first build,
-       is told all the same. Once: the stamp under obj stands until a clean checkout. -->
+       is told all the same. Once a repository: a project that has not built since its
+       last clean asks for the next showing, a folder named by how many there have been,
+       and the one that makes it speaks. The projects building beside it ask for the
+       same folder and find it made, and the ones after find a showing in the last ten
+       minutes, so a rebuild's projects, each cleaned in its turn, do not each speak.
+       Two that ask in the same instant may both make it, and both speak. -->
   <Target Name="WordsAgentNotice"
           BeforeTargets="BeforeBuild"
-          Condition="'$(WordsAgentSkill)' == '' AND '$(ContinuousIntegrationBuild)' != 'true' AND '$(CI)' == '' AND !Exists('$(_WordsAgentNoticeStamp)')">
-    <Message Importance="high"
-             Text="Words ($(MSBuildProjectName)): coding agents working here have a skill, a command line and a naming rule to set up." />
-    <Message Importance="high"
+          Condition="'$(_WordsAgentSkillSays)' == '' AND '$(_WordsAgentOnServer)' != 'true' AND !Exists('$(_WordsAgentNoticeSeen)')">
+    <PropertyGroup>
+      <_WordsAgentNoticeTurn>0</_WordsAgentNoticeTurn>
+      <_WordsAgentNoticeTurn Condition="Exists('$(_WordsAgentNoticeShown)')">$([System.IO.Directory]::GetDirectories('$(_WordsAgentNoticeShown)').Length)</_WordsAgentNoticeTurn>
+      <!-- since the last showing, in ticks: ten minutes are 6000000000 -->
+      <_WordsAgentNoticeSince>$([System.DateTime]::Now.Subtract($([System.IO.Directory]::GetLastWriteTime('$(_WordsAgentNoticeShown)'))).Ticks)</_WordsAgentNoticeSince>
+    </PropertyGroup>
+    <MakeDir Directories="$(_WordsAgentNoticeShown)\$(_WordsAgentNoticeTurn)" ContinueOnError="true"
+             Condition="$(_WordsAgentNoticeSince) &gt; 6000000000">
+      <Output TaskParameter="DirectoriesCreated" ItemName="_WordsAgentNoticeMade" />
+    </MakeDir>
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' != ''"
+             Text="Words: coding agents working in this repository have a skill, a command line and a naming rule to set up." />
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' != ''"
              Text="  1. Skill: add &lt;WordsAgentSkill&gt;true&lt;/WordsAgentSkill&gt; to Directory.Build.props%3B the next build installs it. It can be read now at $(_WordsAgentSkillSource)" />
-    <Message Importance="high"
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' != ''"
              Text="  2. Command line: `words` edits words files. If it is not on the PATH, ask your user to install it from https://github.com/pzahra/words/releases" />
-    <Message Importance="high"
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' != ''"
              Text="  3. Naming rule: add `dotnet_diagnostic.PTL004.severity = warning` to the one .globalconfig at the repository's root." />
-    <Message Importance="high"
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' != '' AND '$(_WordsAgentSkill)' == ''"
              Text="  To silence this: &lt;WordsAgentSkill&gt;false&lt;/WordsAgentSkill&gt;." />
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' != '' AND '$(_WordsAgentSkill)' != ''"
+             Text="  WordsAgentSkill is '$(_WordsAgentSkill)', which says neither: set it to true or false." />
     <MakeDir Directories="$(BaseIntermediateOutputPath)" ContinueOnError="true" />
-    <Touch Files="$(_WordsAgentNoticeStamp)" AlwaysCreate="true" ContinueOnError="true" />
+    <Touch Files="$(_WordsAgentNoticeSeen)" AlwaysCreate="true" ContinueOnError="true" />
   </Target>
 
+  <!-- a clean brings the notice back, for the agent that was not the one to see it: the
+       project's mark goes, and its next build asks again -->
+  <Target Name="WordsAgentNoticeExpire" AfterTargets="Clean">
+    <Delete Files="$(_WordsAgentNoticeSeen)" ContinueOnError="true" />
+  </Target>
+
+  <!-- before the compile, as the notice is: the build that follows the notice installs
+       the skill whether or not it compiles. Copied when the text differs, line endings
+       aside, which a checkout may have changed; never the build's failure. -->
   <Target Name="IncorporateWordsAgentSkill"
-          BeforeTargets="Build"
-          Inputs="$(_WordsAgentSkillSource)"
-          Outputs="$(WordsAgentSkillDir)\pattech-words\SKILL.md"
-          Condition="'$(WordsAgentSkill)' == 'true' AND Exists('$(_WordsAgentSkillSource)')">
+          BeforeTargets="BeforeBuild"
+          Condition="'$(_WordsAgentSkillSays)' == 'true' AND Exists('$(_WordsAgentSkillSource)')">
+    <PropertyGroup>
+      <_WordsAgentSkillNew>$([System.IO.File]::ReadAllText('$(_WordsAgentSkillSource)').Replace('%0D', ''))</_WordsAgentSkillNew>
+      <_WordsAgentSkillOld Condition="Exists('$(_WordsAgentSkillTarget)')">$([System.IO.File]::ReadAllText('$(_WordsAgentSkillTarget)').Replace('%0D', ''))</_WordsAgentSkillOld>
+    </PropertyGroup>
     <Copy SourceFiles="$(_WordsAgentSkillSource)"
-          DestinationFolder="$(WordsAgentSkillDir)\pattech-words"
-          SkipUnchangedFiles="true" />
-    <Message Importance="high"
-             Text="Words agent skill incorporated: $(WordsAgentSkillDir)\pattech-words\SKILL.md" />
+          DestinationFiles="$(_WordsAgentSkillTarget)"
+          Condition="'$(_WordsAgentSkillNew)' != '$(_WordsAgentSkillOld)'"
+          ContinueOnError="true">
+      <Output TaskParameter="CopiedFiles" ItemName="_WordsAgentSkillCopied" />
+    </Copy>
+    <Message Importance="high" Condition="'@(_WordsAgentSkillCopied)' != ''"
+             Text="Words agent skill incorporated: $(_WordsAgentSkillTarget)" />
   </Target>
 </Project>
