@@ -176,10 +176,15 @@ parser at startup — say, Material Design icons:
 
 ``` csharp
 class PackIconResolver : IImageSchemeResolver {
-	public FrameworkElement? Resolve(Uri source, ImageOptions options)
-		=> Enum.TryParse<PackIconKind>(source.AbsolutePath.TrimStart('/'), out var kind)
-			? new PackIcon { Kind = kind, Foreground = options.Foreground ?? Brushes.Black }
-			: null;
+	public FrameworkElement? Resolve(Uri source, ImageOptions options) {
+		if (!Enum.TryParse<PackIconKind>(source.AbsolutePath.TrimStart('/'), out var kind)) {
+			return null;
+		}
+		var icon = new PackIcon { Kind = kind };
+		// a color, or a resource key the framework looks up, static or dynamic
+		options.Foreground?.ApplyTo(icon, Control.ForegroundProperty);
+		return icon;
+	}
 }
 
 // at startup:

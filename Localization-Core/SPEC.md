@@ -1182,42 +1182,64 @@ package speaks.
 `buildTransitive/`, so every project that references Core, directly, through another
 package or through a project reference, runs it.
 
-**The notice.** While `WordsAgentSkill` is set neither way, the first build of a project
-prints, at high importance:
+**The notice.** While `WordsAgentSkill` is set neither way, a build prints, once a
+repository, at high importance:
 
 ```
-Words (MyApp): coding agents working here have a skill, a command line and a naming rule to set up.
+Words: coding agents working in this repository have a skill, a command line and a naming rule to set up.
   1. Skill: add <WordsAgentSkill>true</WordsAgentSkill> to Directory.Build.props; the next build installs it. It can be read now at <the package's path>\skills\pattech-words\SKILL.md
   2. Command line: `words` edits words files. If it is not on the PATH, ask your user to install it from https://github.com/pzahra/words/releases
   3. Naming rule: add `dotnet_diagnostic.PTL004.severity = warning` to the one .globalconfig at the repository's root.
   To silence this: <WordsAgentSkill>false</WordsAgentSkill>.
 ```
 
-It names the project, since a build's output does not. It gives the skill's path in the
+It gives the skill's path in the
 package, which any agent can read at once, whatever folder it keeps skills in. The
 command line is a download an agent cannot make alone, so the line is worded as
 something to ask for. The naming rule's line says one file at the root because two
-global files that set the same key cancel each other, and the rule is then off.
+global files that set the same key cancel each other, and the rule is then off. A value
+that says neither, `enable` or `1`, keeps the notice, whose last line then says so in
+place of how to silence it; spaces around a value are not part of it.
 
-**Once, and before the compile.** The target writes a stamp under the project's `obj`
-folder and is skipped while it stands, so the notice is seen on the first build of a
-checkout and not again. Setting the property to `true` or `false` ends it for good. It
-hooks `BeforeBuild`, so a project that fails to compile, an agent's usual first build, is
-told all the same. A project built for several frameworks at once may print it once for
-each on that first build.
+**Once a repository, and before the compile.** The repository is the one the skill lands
+in (below). A project that has not built since its last clean, which leaves a mark under
+its `obj`, asks for the next showing: a folder, under the temporary folder and a name
+made from the repository's root, named by how many showings there have been. The project
+that makes the folder prints the notice. The ones building beside it ask for the same
+folder and find it made, and the ones after find a showing in the last ten minutes, so
+the projects of one build, or of one rebuild, each cleaned in its turn, do not each
+speak. Two that ask in the same instant may both speak. Nothing is written into the
+repository, and nothing shared is deleted. It hooks `BeforeBuild`, so a project that
+fails to compile, an agent's usual first build, is told all the same.
+
+**A clean brings it back.** A clean takes the project's mark, so its next build asks
+again, and prints where ten minutes have passed since the last showing. That is for the
+build that printed where no agent was reading, a quiet one or a person's at a terminal:
+the mark is spent whether or not anything showed the notice. Setting the property to
+`true` or `false` ends it for good.
 
 **Who sees it.** The SDK's terminal logger, which a person at a terminal gets, does not
 show a high-importance message at normal verbosity; output that is redirected, as an
 agent's tool and a build server capture it, does. So the notice reaches agents and logs
 rather than people, with no test of who is building. It is skipped under
-`ContinuousIntegrationBuild` and `CI`, which keeps it out of build servers' logs.
+`ContinuousIntegrationBuild` and where `CI`, `TF_BUILD`, `TEAMCITY_VERSION` or
+`JENKINS_URL` is set, which keeps it out of the logs of the build servers that set them;
+an agent that runs on one is not told.
 
 **Where the skill lands.** `<WordsAgentSkill>true</WordsAgentSkill>` copies the skill to
 `.claude/skills/pattech-words/SKILL.md` at the repository's root: the nearest folder up
-from the project that holds a `.git`, a folder or a worktree's file. So a
-`Directory.Build.props` that sets it for every project installs one skill, not one a
-project. Where no folder up holds a `.git` it lands beside the project.
+from the project that holds a `.git`, a folder or the file a worktree or a submodule has,
+whichever is nearer, so a worktree kept inside another checkout is a repository of its
+own. So a `Directory.Build.props` that sets it for every project installs one skill, not
+one a project. Where no folder up holds a `.git` it lands beside the project.
 `WordsAgentSkillDir` overrides the folder.
+
+**The file is the package's.** It is copied before the compile, as the notice is
+printed, so the build after the notice installs it whether or not it compiles. It is
+copied when its text differs from the package's, line endings aside, which a checkout
+may have changed: a package upgrade brings the new skill whatever the files' dates, and
+an edit made to the installed file is written over at the next build. A copy that
+fails, onto a read-only file, is a warning and not the build's failure.
 
 **The skill carries the rest.** Once installed, the skill is what an agent reads every
 time, and it says what the notice says in passing: use `words` for every edit of a words
@@ -1226,9 +1248,15 @@ file, and turn PTL004 on. It names PTL003 and PTL004 beside PTL002, and `Origin`
 
 **Checked by hand.** No suite builds a project against the package. A scratch
 repository that imports the targets file from a folder laid out as the package is shows
-the notice on the first build and not the second, on a build that fails to compile, and
-not with the property `true` or `false` or under `CI`; and the skill at the repository's
-root, with none beside the project.
+the notice once across its projects, on a build that fails to compile, and not on the
+next; not after a clean at once, and once after a clean with the last showing more than
+ten minutes old; once for five projects built or rebuilt in parallel, four of them for
+two frameworks, and twice in one such rebuild of several; with a value that says
+neither, and not with `true`, `false`, `TF_BUILD` or `TEAMCITY_VERSION`. The skill lands
+at the repository's root with none beside the project, and in a worktree kept inside the
+checkout at the worktree's own; it is installed by a build that fails to compile, left
+alone when only its line endings differ, written over when edited, and a read-only copy
+is a warning.
 
 ## What stays public
 
@@ -1246,6 +1274,8 @@ only the tooling used, or nothing did, is not part of that.
 **Friends.** Core names the tooling (`PatTech.Localization.Authoring`, `Wordsmith`,
 `words`) and the suites that test it (`Localization-Tests`, `WordsEdit.Tests`,
 `LocalizationAnalyzer.Test`). The WPF and Avalonia packages name their own suites.
+`FriendsTests` holds Core's list and WPF's to exactly these, so a UI package named as
+Core's friend fails a test.
 
 **Internal in Core.**
 
@@ -1262,14 +1292,16 @@ only the tooling used, or nothing did, is not part of that.
   `Extensions.GetEnumMemberAttribute`, the three `GetEnumMemberInfo`, `TryGetGroup`, the
   two `WhereNotNull`, `FindIndex` and `TryMatch`.
 
-**Internal in WPF and Avalonia.** `ResourceImage`; `ImageOptions.Parse` and
-`BrushOption.Parse`; `ResourceVisualConverter.ToVisual`;
+**Internal in WPF and Avalonia.** `ResourceImage`; `ImageOptions.Parse`;
+`ResourceVisualConverter.ToVisual`;
 `MarkdownParser.DefaultBaseFontSize`; the package's own `IMarkdownParser`; and the image
 scheme resolvers the packages register themselves (`StaticResImageResolver`,
 `DynResImageResolver`, WPF's `AssetsImageResolver`, `PackImageResolver` and
 `ResxImageResolver`, and Avalonia's `AvaresImageResolver`). The resolver an app
 constructs itself for files beside it stays: WPF's `FolderImageResolver`, given its
-folder, and Avalonia's `AssetsImageResolver`, which has no other.
+folder, and Avalonia's `AssetsImageResolver`, which has no other. `BrushOption.Parse`
+stays too: it is the one way to make the value `ImageOptions.Foreground` and `Background`
+take, for the converter's parameter or a resolver's test.
 
 **Public for a reason the compiler does not see.** `LazyWords.Value` and
 `TriggerWords.Pulse`, which bindings reach by name, and so their types; the converters
@@ -1353,7 +1385,10 @@ category reads, and is what the reference reads through.
 that is no category, a form no language writes for the key, since such a reference
 only ever reads the fallback, and any form of a constant, and reports a key named in its
 own words (the analyzer's *PTL003*). The editor keeps a form a file writes on a constant,
-with a gripe that a runtime ignores it. The editor's and `words`' reading of a key's parameters (`ParameterUse`)
+with a gripe that a runtime ignores it, and its preview reads a named form in the
+pane's language, whether or not the key has parameters. The translation check holds a
+reference by its key, so an answer may name another form than the default's (the
+editor's *Machine translation*). The editor's and `words`' reading of a key's parameters (`ParameterUse`)
 follows a named form as the runtime reads it, in the language it checks, and cuts the
 same circle.
 
@@ -1367,7 +1402,8 @@ constant has none, written, where it is left out with `WP:FORM`, or named; a for
 relative references are its key's; a name that is no category and a
 missing key render marked and warn; under `Debug` a named form that fell back is marked
 🎲 and one that did not is not; and a form that names its key's plain value is circular,
-as a plain value that names its own form is, wherever it is referred to.
+as a plain value that names its own form is, wherever it is referred to; and a `null`
+key is an `ArgumentNullException` through `RenderKey` with arguments or without.
 `ParameterUseTests`: a named form's parameters are found as the runtime reads it, in the
 default and in a translation, a form that names its plain value is a circle, and a name
 that is no category is not followed.

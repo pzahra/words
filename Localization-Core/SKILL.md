@@ -54,7 +54,7 @@ form.
 **The file is checked as well.** A value that names a key no file declares, as
 a reference (`{>menu.flie}`), a constant (`{$unt}`) or a plural selector
 (`{0#fiel}`), warns inside the ini, at the brace (PTL003). So does a form no
-language writes for the key (`{>file#few}`), and a key named in its own words.
+language writes for the key (`{>file#many}` below), and a key named in its own words.
 
 **Name keys the way the files already do**: lowercase, words joined by `-`,
 segments by `.`, at most five segments deep (`menu.file.save-as`). A fourth

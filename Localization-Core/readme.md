@@ -299,8 +299,9 @@ typo doesn't compile.
 
 Sometimes you want the plural and have no number to hand, for a heading, say.
 A reference can ask for a form by name: `{>file#other}` reads "files", and
-falls back exactly as a count in that category would, so Filipino, which has no
-plural to give, reads "file". `{>file#one}` is the plain word. One rule keeps
+falls back exactly as a count in that category would, so a language that writes
+`file` one word and no forms, as Filipino would (`value-fil=file`), reads that
+word. `{>file#one}` is the plain word. One rule keeps
 this honest: a key's words never refer to each other, so `value#other={>file}s`
 under `[file]` renders `# ∞ #s` rather than gluing an "s" onto whichever
 language the plain word came from. Write the plural out.
@@ -328,10 +329,11 @@ Words (directly or transitively):
 
 The next build copies it to `.claude/skills/pattech-words/SKILL.md` at the top
 of your repository, where agents discover it on their own. Until you set it one
-way or the other, a project's first build mentions it once, in the output an
-agent's tools read; `false` keeps the peace. Point `WordsAgentSkillDir` somewhere else if
-your agent reads skills from a different folder. Commit the file; it only
-changes when the package does.
+way or the other, a build mentions it once a repository, in the output an
+agent's tools read, and again after a clean; `false` keeps the peace. Point
+`WordsAgentSkillDir` somewhere else if your agent reads skills from a different
+folder. Commit the file; it is the package's, kept up to the package at each
+build, so an edit of your own would not last.
 
 The skill tells an agent two more things worth telling it yourself: to edit
 words files with `words`, the command line that ships with each
