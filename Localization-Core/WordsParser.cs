@@ -159,10 +159,10 @@ namespace PatTech.Localization {
 	/// (including dot-relative <c>[.sub]</c> inheritance), <c>field-lang#form=text</c> pairs
 	/// with <c>=</c> or <c>:</c> (the language and the plural form both optional),
 	/// line continuations via trailing <c>\</c> (keep newline)
-	/// or <c>_</c> (same line), and comment lines starting with <c>;</c> — reported via
-	/// <see cref="IWordsParserConsumer.VisitComment(string)"/> so authoring tools can
-	/// round-trip them. Blank lines are skipped. It holds no state of its own beyond the
-	/// current position; results go to the <see cref="IWordsParserConsumer"/> it was built with.
+	/// or <c>_</c> (same line), and comment lines starting with <c>;</c>, kept so authoring
+	/// tools can round-trip them. Blank lines are skipped. <see cref="WordsBuilder"/> reads
+	/// files with it; what it shows of its own is <see cref="IsKeyName"/>, the answer to
+	/// whether a name can be a key's.
 	/// </summary>
 	public class WordsParser {
 		/// <summary>

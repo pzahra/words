@@ -37,7 +37,7 @@ namespace PatTech.Localization {
 		/// The sign is ignored, a whole value counts as whole whatever its scale, and a
 		/// fractional one is <c>other</c>.
 		/// </summary>
-		/// <param name="languageCode">A language, e.g. <c>"ru"</c>, <c>"pt-PT"</c> or a culture name; a code the table does not know falls back to a shorter one, as <see cref="LanguageCode.Chain"/> does.</param>
+		/// <param name="languageCode">A language, e.g. <c>"ru"</c>, <c>"pt-PT"</c> or a culture name; a code the table does not know falls back to a shorter one (<c>pt-PT</c> to <c>pt</c>), as a dictionary's words do.</param>
 		/// <param name="number">The count.</param>
 		public static string Select(string languageCode, decimal number) {
 			ArgumentNullException.ThrowIfNull(languageCode);

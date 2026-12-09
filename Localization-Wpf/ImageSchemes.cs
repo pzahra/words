@@ -137,7 +137,7 @@ namespace PatTech.Localization.Wpf {
 		///     thrown, as if never asked for.
 		/// </summary>
 		/// <param name="value">The raw <c>?foreground=</c> or <c>?background=</c> value.</param>
-		internal static BrushOption? Parse(string? value) {
+		public static BrushOption? Parse(string? value) {
 			if (string.IsNullOrWhiteSpace(value)) return null;
 			if (ResourceReference.TryParse(value, out var reference)) return new BrushOption(null, reference.Key, reference.IsDynamic);
 			try {
@@ -311,7 +311,7 @@ namespace PatTech.Localization.Wpf {
 
 	/// <summary>
 	///     Resolves <c>scheme:path</c> to an image file under a fixed <paramref name="root"/>
-	///     folder. Same discipline as <see cref="AssetsImageResolver"/> — the path is
+	///     folder. Same discipline as the <c>assets:</c> scheme's — the path is
 	///     canonicalized and clamped, so <c>../</c> trickery, rooted paths and UNC shares
 	///     resolve to nothing, and environment variables are never expanded — but the root
 	///     is the caller's to choose. A tool can point a scheme at any directory this way

@@ -16,7 +16,6 @@
 *REMOVED*const PatTech.Localization.Avalonia.MarkdownParser.DefaultBaseFontSize = 13 -> float
 *REMOVED*override PatTech.Localization.Avalonia.ResourceImage.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
 *REMOVED*override PatTech.Localization.Avalonia.ResourceImage.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
-*REMOVED*static PatTech.Localization.Avalonia.BrushOption.Parse(string? value) -> PatTech.Localization.Avalonia.BrushOption?
 *REMOVED*static PatTech.Localization.Avalonia.ImageOptions.Parse(ref System.Uri! source) -> PatTech.Localization.Avalonia.ImageOptions!
 *REMOVED*static PatTech.Localization.Avalonia.ImageOptions.Parse(string? query) -> PatTech.Localization.Avalonia.ImageOptions!
 *REMOVED*static PatTech.Localization.Avalonia.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control!

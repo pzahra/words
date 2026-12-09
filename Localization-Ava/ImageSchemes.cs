@@ -125,7 +125,7 @@ public sealed class BrushOption {
 	///     thrown, as if never asked for.
 	/// </summary>
 	/// <param name="value">The raw <c>?foreground=</c> or <c>?background=</c> value.</param>
-	internal static BrushOption? Parse(string? value) {
+	public static BrushOption? Parse(string? value) {
 		if (string.IsNullOrWhiteSpace(value)) return null;
 		if (ResourceReference.TryParse(value, out var reference)) return new BrushOption(null, reference.Key, reference.IsDynamic);
 		try {

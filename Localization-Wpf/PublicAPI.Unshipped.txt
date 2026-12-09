@@ -20,7 +20,6 @@
 *REMOVED*PatTech.Localization.Wpf.StaticResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
 *REMOVED*PatTech.Localization.Wpf.StaticResImageResolver.StaticResImageResolver() -> void
 *REMOVED*const PatTech.Localization.Wpf.MarkdownParser.DefaultBaseFontSize = 13 -> float
-*REMOVED*static PatTech.Localization.Wpf.BrushOption.Parse(string? value) -> PatTech.Localization.Wpf.BrushOption?
 *REMOVED*static PatTech.Localization.Wpf.ImageOptions.Parse(ref System.Uri! source) -> PatTech.Localization.Wpf.ImageOptions!
 *REMOVED*static PatTech.Localization.Wpf.ImageOptions.Parse(string? query) -> PatTech.Localization.Wpf.ImageOptions!
 *REMOVED*static PatTech.Localization.Wpf.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement!

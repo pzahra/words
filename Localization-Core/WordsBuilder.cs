@@ -122,7 +122,7 @@ namespace PatTech.Localization {
 		/// <summary>
 		/// The language the default is written in, as a top-of-file <c>value=!xx</c>
 		/// declares it (the <c>!</c> keeps it off <see cref="GetLanguages"/>), trimmed and
-		/// cased as a <see cref="LanguageCode"/>, or <see langword="null"/> when no file
+		/// cased as a language code is (<c>pt-BR</c>), or <see langword="null"/> when no file
 		/// declares one. The last file loaded wins, and a keyless <c>value=</c> without
 		/// the <c>!</c> in a later file is a label of the default, not a declaration, so
 		/// it clears one.
@@ -141,8 +141,7 @@ namespace PatTech.Localization {
 		/// Brands values that fell back to another language, so missing translations
 		/// stand out: 🕮 for a shorter code's (<c>en</c> for <c>en-GB</c>), 📚 for the
 		/// default's. Constants (<c>$</c> keys) are language-less and never branded, and neither is the default
-		/// where it speaks the language (<see cref="DefaultLanguage"/>,
-		/// <see cref="WordsParser.DefaultSpeaks"/>). A count whose category has no form
+		/// where it speaks the language (<see cref="DefaultLanguage"/>). A count whose category has no form
 		/// reads the <c>other</c> form or the plain value marked 🎲, for a key with forms in
 		/// any language; an optional category reading its stand-in is no miss
 		/// (<see cref="PluralRules.Optional"/>), and a key borrowed whole from a default
@@ -215,12 +214,12 @@ namespace PatTech.Localization {
 		/// Merges the loaded languages into a single read-only provider for
 		/// <paramref name="languageCode"/>. Per key, the value comes from the exact
 		/// language (e.g. <c>zh-Hant-TW</c>) first, then each shorter code it falls back
-		/// to (<c>zh-Hant</c>, <c>zh</c>: <see cref="LanguageCode.Chain"/>), then the
+		/// to (<c>zh-Hant</c>, <c>zh</c>), then the
 		/// language-less default; a key's plural forms come whole from the first of
 		/// those with any of its words. Passing <c>""</c> returns the raw default
 		/// dictionary directly. Fallbacks are branded when <see cref="Debug"/> is on.
 		/// </summary>
-		/// <param name="languageCode">The language to flatten, e.g. <c>"en"</c> or <c>"en-GB"</c>; casing is normalized for you, and a culture's name that says more than a code (<c>ca-ES-valencia</c>) reads as the code it starts with (<see cref="LanguageCode.TryRead"/>).</param>
+		/// <param name="languageCode">The language to flatten, e.g. <c>"en"</c> or <c>"en-GB"</c>; casing is normalized for you, and a culture's name that says more than a code (<c>ca-ES-valencia</c>) reads as the code it starts with.</param>
 		/// <returns>The flattened provider; an empty provider if nothing was loaded at all.</returns>
 		/// <exception cref="ArgumentException"><paramref name="languageCode"/> does not start with a language code.</exception>
 		public IWordsProvider Flatten(string languageCode) {
