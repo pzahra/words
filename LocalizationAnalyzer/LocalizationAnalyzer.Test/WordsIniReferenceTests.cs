@@ -39,6 +39,9 @@ namespace LocalizationAnalyzer.Test
         private static DiagnosticResult Unknown(int location, string key)
             => VerifyCS.Diagnostic(WordsKeyAnalyzer.UnknownReferenceDiagnostic).WithLocation(location).WithArguments(key);
 
+        private static DiagnosticResult Self(int location, string key)
+            => VerifyCS.Diagnostic(WordsKeyAnalyzer.SelfReferenceDiagnostic).WithLocation(location).WithArguments(key);
+
         private static DiagnosticResult Invalid(int location, string key)
             => VerifyCS.Diagnostic(WordsKeyAnalyzer.InvalidReferenceDiagnostic).WithLocation(location).WithArguments(key);
 
@@ -66,7 +69,7 @@ value#other=words
 value-it#many=parole
 
 [files]
-value={0} {0#word}, {Count#.n}, {>word#other} and {>word#many}
+value={0} {0#word}, {Count#.n}, {>word#other} and {>word#many}, {>word#one} and {>word#OTHER}
 [.n]
 value=item
 ");
@@ -85,7 +88,7 @@ value=see {|#0:{>nope}|} and {|#1:{>.missing}|}
 value-it=vedi {|#2:{>nope.it}|}
 value#other={|#3:{$none}|} {|#4:{0#nothing}|} {|#5:{Count#.n}|}
 [.sub]
-value={|#6:{>word#few}|} {|#7:{>word#one}|} {|#8:{>nope#other}|}
+value={|#6:{>word#few}|} {|#7:{>word#lots}|} {|#8:{>nope#other}|} {|#9:{>nope#one}|}
 ",
                 Unknown(0, "nope"),
                 Unknown(1, "app.missing"),
@@ -94,8 +97,46 @@ value={|#6:{>word#few}|} {|#7:{>word#one}|} {|#8:{>nope#other}|}
                 Unknown(4, "nothing"),
                 Unknown(5, "app.n"),
                 Unknown(6, "word#few"),
-                Unknown(7, "word#one"),
-                Unknown(8, "nope#other"));
+                Unknown(7, "word#lots"),
+                Unknown(8, "nope#other"),
+                Unknown(9, "nope#one"));
+        }
+
+        [TestMethod]
+        public async Task AKeyNamedInItsOwnWords_IsReported_AsTheRuntimeCutsIt()
+        {
+            await Verify(@"
+value=!en
+value-it=Italiano
+
+[item]
+value=item
+value#other={|#0:{>item}|}s
+value-it#other={|#1:{>item#one}|}i
+
+[self]
+value=one of {|#2:{>self#other}|}
+value#other=many
+
+[count]
+value={0} {|#3:{0#count}|}
+value#other={0} counts
+
+[group]
+value=group
+[.part]
+value=part of {>group}, {|#4:{>group.part}|} and {>.more}
+[.part.more]
+value=more
+
+[$app]
+value={$app}
+",
+                Self(0, "item"),
+                Self(1, "item"),
+                Self(2, "self"),
+                Self(3, "count"),
+                Self(4, "group.part"));
         }
 
         [TestMethod]

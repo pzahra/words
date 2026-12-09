@@ -90,13 +90,14 @@ namespace LocalizationAnalyzer
         /// <summary>The diagnostic ID for PTL003 warnings.</summary>
         public const string ReferenceDiagnosticId = "PTL003";
         /// <summary>The short title shown for PTL003 diagnostics.</summary>
-        public const string ReferenceTitle = "Unknown words key in a words.ini";
+        public const string ReferenceTitle = "Words key a words.ini value cannot read";
         /// <summary>The long-form description of what PTL003 enforces.</summary>
-        public const string ReferenceDescription = "A reference, a constant or a selector in a words.ini value must name a key a words.ini declares.";
+        public const string ReferenceDescription = "A reference, a constant or a selector in a words.ini value must name a key a words.ini declares, and not the key whose words hold it.";
 
         /// <summary>
         /// Fires when a value in a <c>*words.ini</c> names, in a reference, a constant or a selector,
         /// a key no file declares, or in a reference a form (<c>{&gt;word#few}</c>) no language writes.
+        /// <c>#one</c> is a declared key's plain value, which no file writes as a form.
         /// </summary>
         public static readonly DiagnosticDescriptor UnknownReferenceDiagnostic
             = new DiagnosticDescriptor(
@@ -118,6 +119,21 @@ namespace LocalizationAnalyzer
                     ReferenceDiagnosticId,
                     ReferenceTitle,
                     "'{0}' is not a words key name: keys are dotted segments of any script's letters and digits, '_' and '-', in NFC",
+                    Category,
+                    DiagnosticSeverity.Warning,
+                    isEnabledByDefault: true,
+                    description: ReferenceDescription);
+
+        /// <summary>
+        /// Fires when a value in a <c>*words.ini</c> names, in a reference or a selector, the key
+        /// whose words it is, plain or a form: no word of a key reads another of its own, and the
+        /// runtime renders the circular mark there.
+        /// </summary>
+        public static readonly DiagnosticDescriptor SelfReferenceDiagnostic
+            = new DiagnosticDescriptor(
+                    ReferenceDiagnosticId,
+                    ReferenceTitle,
+                    "'{0}' is named in its own words",
                     Category,
                     DiagnosticSeverity.Warning,
                     isEnabledByDefault: true,
@@ -183,11 +199,11 @@ namespace LocalizationAnalyzer
 
         /// <summary>
         /// The descriptors this analyzer can report: PTL002's for code (exact key, leading prefix and
-        /// no key name), PTL003's for a words.ini (unknown key and no key name) and PTL004's for a
+        /// no key name), PTL003's for a words.ini (unknown key, no key name and a key named in its own words) and PTL004's for a
         /// declared key's name, which are off until a project turns them on.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
-            = ImmutableArray.Create(UnknownKeyDiagnostic, UnknownKeyPrefixDiagnostic, InvalidKeyDiagnostic, UnknownReferenceDiagnostic, InvalidReferenceDiagnostic,
+            = ImmutableArray.Create(UnknownKeyDiagnostic, UnknownKeyPrefixDiagnostic, InvalidKeyDiagnostic, UnknownReferenceDiagnostic, InvalidReferenceDiagnostic, SelfReferenceDiagnostic,
                     UppercaseKeyDiagnostic, MisjoinedKeyDiagnostic, OddCharacterKeyDiagnostic, NearDuplicateKeyDiagnostic, DeepKeyDiagnostic);
 
         /// <summary>
@@ -277,6 +293,12 @@ namespace LocalizationAnalyzer
                 {
                     var target = reference.Kind == WordsIniReferenceKind.Constant ? reference.Key : Relative(reference.Key, value.Key);
                     var problem = ProblemWith(words, reference.Kind, target);
+                    // a key its own words name, with a form or without: the runtime's circular cut
+                    if (problem == null && reference.Kind != WordsIniReferenceKind.Constant && KeyOf(target) == value.Key)
+                    {
+                        problem = SelfReferenceDiagnostic;
+                        target = value.Key;
+                    }
                     if (problem != null)
                     {
                         var span = value.SpanOf(reference.Start, reference.Length);
@@ -341,18 +363,28 @@ namespace LocalizationAnalyzer
         private static string Relative(string key, string baseKey)
             => !key.StartsWith(".", StringComparison.Ordinal) ? key : baseKey.Length == 0 ? key.Substring(1) : baseKey + key;
 
+        /// <summary>The key <paramref name="target"/> names, its form aside: <c>word</c> of <c>word#other</c>.</summary>
+        private static string KeyOf(string target)
+        {
+            var mark = target.IndexOf('#');
+            return mark > 0 ? target.Substring(0, mark) : target;
+        }
+
         /// <summary>
         /// What is wrong with a key a value names, if anything. A selector picks among a key's forms,
-        /// so it names a key; a reference or a constant reads an entry, a key's plain value or one
-        /// form of it (<c>word#other</c>), which some language has to write.
+        /// so it names a key; a reference or a constant reads a key's plain value or one form of it
+        /// by name (<c>word#other</c>, in any case), which some language has to write, or the
+        /// reference only ever reads what the form falls back to. <c>#one</c> is the plain value.
         /// </summary>
         private static DiagnosticDescriptor ProblemWith(WordsIniSet words, WordsIniReferenceKind kind, string target)
         {
             var mark = kind == WordsIniReferenceKind.Selector ? -1 : target.IndexOf('#');
             if (mark > 0)
             {
-                return !WordsIniKeys.IsKeyName(target.Substring(0, mark)) ? InvalidReferenceDiagnostic
-                    : !words.Forms.Contains(target) ? UnknownReferenceDiagnostic
+                var key = target.Substring(0, mark);
+                var form = target.Substring(mark).ToLowerInvariant();
+                return !WordsIniKeys.IsKeyName(key) ? InvalidReferenceDiagnostic
+                    : !(form == "#one" ? words.Keys.Contains(key) : words.Forms.Contains(key + form)) ? UnknownReferenceDiagnostic
                     : null;
             }
             return !WordsIniKeys.IsKeyName(target) ? InvalidReferenceDiagnostic

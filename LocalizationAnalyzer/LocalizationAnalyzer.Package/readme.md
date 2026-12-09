@@ -70,6 +70,10 @@ checked against what the files declare, and reported in the ini, at the brace:
 words.ini(12,18): warning PTL003: 'main.greetng' is not a known words key
 ```
 
+A reference may ask for a plural form by name, `{>file#other}`. PTL003 wants some
+language to write that form for the key, and reports a key that is named in its own
+words, `value#other={>file}s` under `[file]`, which the runtime renders as `# ∞ #`.
+
 A library whose words lean on keys its host declares hands the host's file over
 too, or switches PTL003 off with `<NoWarn>` and keeps PTL002.
 
