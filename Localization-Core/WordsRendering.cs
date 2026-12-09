@@ -116,7 +116,7 @@ namespace PatTech.Localization {
 							Key(Referred(provider, formsIn, Relative(reference.Key, key)));
 							break;
 						case WordsPiece.Constant constant:
-							Key(Referred(provider, formsIn, constant.Key));
+							Key(constant.Key);
 							break;
 						case WordsPiece.Selector selector when selecting is not null:
 							Select(selecting, selector.Argument, Relative(selector.Key, key));

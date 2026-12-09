@@ -89,6 +89,12 @@ value-it=vedi {|#2:{>nope.it}|}
 value#other={|#3:{$none}|} {|#4:{0#nothing}|} {|#5:{Count#.n}|}
 [.sub]
 value={|#6:{>word#few}|} {|#7:{>word#lots}|} {|#8:{>nope#other}|} {|#9:{>nope#one}|}
+
+[$ver]
+value=1
+value#other=1s
+[shown]
+value={$ver} {|#10:{$ver#other}|} {|#11:{$ver#one}|}
 ",
                 Unknown(0, "nope"),
                 Unknown(1, "app.missing"),
@@ -99,7 +105,9 @@ value={|#6:{>word#few}|} {|#7:{>word#lots}|} {|#8:{>nope#other}|} {|#9:{>nope#on
                 Unknown(6, "word#few"),
                 Unknown(7, "word#lots"),
                 Unknown(8, "nope#other"),
-                Unknown(9, "nope#one"));
+                Unknown(9, "nope#one"),
+                Unknown(10, "$ver#other"), // a constant has no forms, written or not
+                Unknown(11, "$ver#one"));
         }
 
         [TestMethod]

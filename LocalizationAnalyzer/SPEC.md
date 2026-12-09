@@ -662,7 +662,8 @@ under `[app]` reading `app.sub`, and is reported by the name it resolves to.
   the form in any case (the runtime's *A form by name*). Some language's `value#other`
   must write it, since the reference would only ever read what the form falls back to.
   `#one` is the plain value, which a declared key has, and a name that is no category,
-  `{>word#lots}`, is reported.
+  `{>word#lots}`, is reported. A constant has no forms, so `{$name#other}` and
+  `{$name#one}` are reported whatever its block writes.
 - A reference or a selector that names the key whose words hold it, plain or a form, with
   a form or without, is reported: no word of a key reads another of its own, and the
   runtime renders the circular mark there. A circle through another key is the runtime's
@@ -683,7 +684,8 @@ wrong reference in it is reported once by every project that builds.
 **Tests.** `WordsIniReferenceTests`: a reference, a relative one, a constant, a selector
 and a named form pass on what is declared, in the default and in a translation; an
 unknown one is reported at its braces by the name it resolves to, a form no language
-writes, a name that is no category and `#one` of an undeclared key among them, while
+writes, a name that is no category, `#one` of an undeclared key and any form of a
+constant among them, while
 `#one` of a declared key and a form in capitals pass; a key named in its own words is
 reported, by a reference from a form or from its plain value, with a form or without, by
 a selector and by a full name that comes back to it, while its parent, its child and a

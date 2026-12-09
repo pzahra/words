@@ -135,12 +135,28 @@ public class FormByNameTests {
 	}
 
 	[Fact]
-	public void ARelativeKeyAndAConstant_TakeAForm() {
+	public void ARelativeKey_TakesAForm() {
 		var en = In("en");
 
 		Assert.Equal("the items", en["group"]);
 		Assert.Equal("items", en.RenderText("{>.n#other}", "group"));
-		Assert.Equal("Words", en.RenderText("{$app#other}")); //a constant has no forms: its value
+	}
+
+	[Fact]
+	public void AConstant_HasNoForms_ToWriteOrToName() {
+		using var globals = new WordsGlobals();
+		var logger = new CaptureLogger();
+		Words.Logger = logger;
+		var loading = new CaptureLogger();
+		var en = WordsBuilder.Create(loading).LoadString("value=!en\n\n[$ver]\nvalue=1\nvalue#other=1s\n").ToWords("en");
+
+		Assert.Equal(["WP:FORM:`$ver.value-#other`"], loading.Messages); //left out as it is read
+		Assert.False(en.Provider.ContainsKey("$ver#other"));
+		Assert.Equal("1", en.RenderText("{$ver}"));
+		Assert.Equal("#$ver#other#", en.RenderText("{$ver#other}"));
+		Assert.Equal("#$ver#one#", en.RenderText("{$ver#one}"));
+		Assert.Equal("#$ver#other#", en.RenderText("{>$ver#other}"));
+		Assert.Equal(3, logger.Messages.Count(message => message.StartsWith("WORDS:CONST:`$ver#")));
 	}
 
 	[Fact]

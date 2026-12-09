@@ -101,7 +101,7 @@ and language entry, key order, freeform comments, preamble, trailer, constants,
 `!` labels, per-language stale values and the review flag's (freeform text,
 kept as written), the top-of-file `param`/`param-xx` settings-file references (see Markdown previews),
 and plural forms (`value#few`, `value-xx#few`), every CLDR category written —
-one a runtime never reads, such as `#one`, is kept with a gripe.
+one a runtime never reads, such as `#one` or one on a constant, is kept with a gripe.
 
 A parameter's definition whose type is none Wordsmith knows keeps its whole text
 as its description, typed `str`, and writes back as it was (`param-0=the file:

@@ -375,6 +375,7 @@ namespace LocalizationAnalyzer
         /// so it names a key; a reference or a constant reads a key's plain value or one form of it
         /// by name (<c>word#other</c>, in any case), which some language has to write, or the
         /// reference only ever reads what the form falls back to. <c>#one</c> is the plain value.
+        /// A constant has no forms, so one named with a form is an entry nothing writes.
         /// </summary>
         private static DiagnosticDescriptor ProblemWith(WordsIniSet words, WordsIniReferenceKind kind, string target)
         {
@@ -384,6 +385,7 @@ namespace LocalizationAnalyzer
                 var key = target.Substring(0, mark);
                 var form = target.Substring(mark).ToLowerInvariant();
                 return !WordsIniKeys.IsKeyName(key) ? InvalidReferenceDiagnostic
+                    : key.StartsWith("$", StringComparison.Ordinal) ? UnknownReferenceDiagnostic
                     : !(form == "#one" ? words.Keys.Contains(key) : words.Forms.Contains(key + form)) ? UnknownReferenceDiagnostic
                     : null;
             }

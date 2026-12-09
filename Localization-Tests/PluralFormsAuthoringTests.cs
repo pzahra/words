@@ -92,6 +92,10 @@ context#other=no form here
 
 [word#few]
 value=a key named like a form
+
+[$ver]
+value=1
+value#other=1s
 ");
 
 		WordsKey word = consumer.WordKeys["word"];
@@ -109,7 +113,8 @@ value=a key named like a form
 			error => Assert.StartsWith("word: value-pl#other is kept, but 'pl' counts no whole number as other (one, few, many)", error),
 			error => Assert.StartsWith("word: value-pl#lots names no plural category", error),
 			error => Assert.Contains("unrecognized `word.context#other-`", error),
-			error => Assert.StartsWith("[word#few]: 'word#few' is no key name, so a runtime skips it", error));
+			error => Assert.StartsWith("[word#few]: 'word#few' is no key name, so a runtime skips it", error),
+			error => Assert.StartsWith("$ver: value#other is kept, but a runtime ignores it: a constant has no plural forms", error));
 	}
 
 	[Fact]

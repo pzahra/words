@@ -150,10 +150,11 @@ namespace PatTech.Localization {
 			}
 		}
 
-		//a form's entry, key#form, or null with a warning: a label has no forms, the
-		//plain value is the one form, and only CLDR's categories are forms
+		//a form's entry, key#form, or null with a warning: a label has no forms and
+		//neither has a constant, whose value is text in every language, the plain value
+		//is the one form, and only CLDR's categories are forms
 		private string? FormEntry(string blockKey, string form, string languageCode) {
-			if (blockKey == "" || form == PluralRules.One || !PluralRules.Names.Contains(form)) {
+			if (blockKey == "" || blockKey.StartsWith('$') || form == PluralRules.One || !PluralRules.Names.Contains(form)) {
 				logger.Warn(string.Format(
 					"WP:FORM:`{0}.value-{1}#{2}`",
 					blockKey,

@@ -146,7 +146,7 @@ namespace LocalizationAnalyzer
         /// either, and before any full header it resolves against nothing. A key's <c>value</c> and
         /// its forms are kept as the runtime's provider keeps them: none under a block that is no
         /// key, under <c>[]</c> or for a language that is no code, and no form that is no CLDR
-        /// category, or <c>#one</c>. A field written again replaces what the file wrote for it
+        /// category, or <c>#one</c>, or a constant's, which has none. A field written again replaces what the file wrote for it
         /// before, as the provider's entry is replaced, so the earlier words are no value.
         /// </summary>
         internal static ImmutableArray<WordsIniValue> Read(
@@ -241,7 +241,7 @@ namespace LocalizationAnalyzer
                 var rendered = isKey
                     && pair.Groups["key"].Value == "value"
                     && (language.Length == 0 || LanguageCode.IsMatch(language))
-                    && (form.Length == 0 || IsForm(form));
+                    && (form.Length == 0 || (IsForm(form) && !currentKey.StartsWith("$", StringComparison.Ordinal)));
                 if (rendered && form.Length > 0)
                 {
                     forms?.Add(currentKey + form);

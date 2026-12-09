@@ -308,12 +308,13 @@ namespace PatTech.Localization {
 		//the entry a reference reads, as it is written: a key, or a key in a form by name
 		//(word#other, in any case), which reads what a count in that category reads,
 		//FormKey's entry in the dictionary's language. A name that is no category is no
-		//form, and stays the entry nothing writes. A provider rendered on its own has no
-		//language to ask which categories there are or what stands in for one, and reads
-		//the form, else other, else the plain value
+		//form, and stays the entry nothing writes, as a form of a constant does, which
+		//has none. A provider rendered on its own has no language to ask which categories
+		//there are or what stands in for one, and reads the form, else other, else the
+		//plain value
 		internal static string Referred(IWordsProvider provider, string? language, string named) {
 			int mark = named.IndexOf('#');
-			string? form = mark > 0 ? named[(mark + 1)..].ToLowerInvariant() : null;
+			string? form = mark > 0 && named[0] != '$' ? named[(mark + 1)..].ToLowerInvariant() : null;
 			if (form is null || !PluralRules.Names.Contains(form)) {
 				return named;
 			}
