@@ -1278,3 +1278,76 @@ to a list kept beside it (`PublicApi.txt`): every public type with its public an
 protected members. A member made public by accident, or narrowed, fails the test with
 what was added and what went, and `WORDS_ACCEPT_PUBLIC_API=1` writes the lists afresh
 once the change is meant.
+
+## A form by name
+
+*Planned, not built.*
+
+A selector picks a key's form by a count (*Plural forms*). Nothing picks one by name: the
+plural of a word where no number stands, a heading "Files", "all of the files". A
+reference written `{>word#other}` reaches the entry `word#other` today, by the accident
+that a form is kept as an entry of that name, and reaches nothing else: a language that
+does not write that form renders `#word#other#`, where a count in the same category
+would have read the word.
+
+**The reference.** `{>key#form}` is a reference to `key` in the named form, and
+`{$name#form}` to a constant in it. `form` is a CLDR category: `zero`, `one`, `two`,
+`few`, `many`, `other`, in any case. A relative key takes a form as an absolute one does:
+`{>.n#other}`.
+
+**What it reads.** What a count in that category reads (*Which form a count reads*): the
+form, else, for an optional category, the form it reads instead, else the key's `other`
+form, else its plain value. So `{>file#other}` reads "files" in English, "file" in
+Filipino, which writes no forms, and Maltese's plain word, which is its `other`. `one` is
+the plain value, the form a language always has, and `{>word#one}` reads it. A category
+the language does not have, `few` in English, falls the same way, to `other`. A key's
+words are a unit here as for a count: the forms come from the level that has any of the
+key's words.
+
+**What it is not.** A name that is no category, `{>word#lots}`, is no form of the key: it
+renders `#word#lots#` and warns as a missing key does. A key that is missing renders
+`#word#`, the form aside, since no form of nothing can be read.
+
+**Under `Debug`.** A named form that reads another category's text is marked 🎲, as a
+count that does is, so a translator sees that `few` is missing where `other` stands in.
+
+**Whose text.** The form's text is its key's, as now: its `{>.sub}` is `word.sub`, and its
+items fill as a reference's do.
+
+**No word of a key refers to another of its own.** A reference is circular when any of
+its key's words is being rendered, plain or a form, which is the rule a selector already
+keeps. So a plain value that names one of its key's forms is circular, since the form
+may fall back to that very value; and a form that names its key's plain value is
+circular too, where it rendered until now (`value#other={>item}s`). That one is taken
+away on purpose: a form may read its plain value from another level than its own, where
+the splice makes a word of two languages, and what is blocked now can be let through
+later, where the reverse cannot. The release's notes say so. No words file in this repo
+writes one.
+
+**What is left as it is.** Code still names a key and never a form: `Words.Known` takes
+no `#`, PTL002 says so, and a count picks through the count indexer. `Words.FormKey`
+already names the entry a category reads, and is what the reference uses.
+
+**The analyzer and the editor.** PTL003 asks today that some language write the form a
+reference names, and so reports `#one`, which no file can write. It passes `#one` for a
+declared key, still reports a name that is no category, and still reports a form that no
+language writes for the key, since such a reference only ever reads the fallback. It
+also reports, in the file and at the brace, what the runtime would show as circular: a
+reference or a selector in a key's words, plain or a form, that names the key itself,
+as ``'item' is named in its own words``. The
+template port does not change: a reference's key already holds the `#form`. Wordsmith
+and `words` read a reference's form through the same entry, so a reference to a form a
+language lacks is no missing reference in it.
+
+**Tests.** `PluralFormsTests`: a named form reads the form where the language writes it,
+the stand-in an optional category reads, `other` where the category is missing, and the
+plain value where the language writes no forms or has one category; `#one` reads the
+plain value; a category the language lacks falls to `other`; a relative key and a
+constant take a form; a name that is no category and a missing key render marked and
+warn; under `Debug` a named form that fell back is marked 🎲 and one that did not is
+not; a form's relative references are its key's; and a form that names its key's plain
+value is circular, as a plain value that names its own form is. `WordsIniReferenceTests`:
+`{>word#one}` passes for a declared key, a name that is no category and a form no
+language writes are reported, and so is a key named in its own words: by a reference
+from its plain value or from a form, with a form or without, by a relative reference
+that comes back to it, and by a selector.
