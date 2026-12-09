@@ -22,6 +22,13 @@
     </c:DemoCard>
     <!-- /card -->
 
+    <!-- card: parameters.form -->
+    <c:DemoCard Key="parameters.form" Uses="{}{>key#other}, value#other">
+      <!-- no count stands here: {>.message#other} names the form a count would have picked -->
+      <TextBlock TextWrapping="Wrap"><l:WordsInline Key="parameters.form.demo"/></TextBlock>
+    </c:DemoCard>
+    <!-- /card -->
+
     <!-- card: parameters.named -->
     <c:DemoCard Key="parameters.named" Uses="WordsInline, Params">
       <TextBlock TextWrapping="Wrap"><l:WordsInline Key="parameters.named.demo" Params="{Binding Profile}"/></TextBlock>

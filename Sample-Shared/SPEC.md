@@ -89,7 +89,7 @@ template, Avalonia through its view locator.
 | References | one key inside another (`{>key}`); constants (`{$constant}`, from `framework-words.ini`); dot-relative blocks and references; a loop, cut at `# ∞ #` |
 | Hyperlinks | tooltips, autolinks and app commands (`RegisterGlobalNavigateHandler`), coloured by the theme (`WordsLinkBrush`); the app's report of them (`Params`) |
 | Images | every scheme, `staticres:` beside `dynres:` under the theme toggle |
-| Format parameters | positional, as a child binding; plural forms the same count picks (`{0#key}`, `value#other`), sharing its slider; named, read off an object; numbers and dates in the language's culture, with `UseSystemNumbers` |
+| Format parameters | positional, as a child binding; plural forms the same count picks (`{0#key}`, `value#other`), sharing its slider; a form by name where no count stands (`{>key#other}`, Maltese asking for its `#few`); named, read off an object; numbers and dates in the language's culture, with `UseSystemNumbers` |
 | Enums | a `[Words]` enum in a picker (`EnumDescriptionConverter`); its tooltip, subtitle and description, and its unit, a slot of the samples' own (`ConfigureDescribe`); the same brew in a template, read by format letters (`{0:T}`); a `[Flags]` value joined and listed (`FlagsDescriptionConverter`) |
 | Live switching | a bound key the view model picks; a converted binding; a kept string beside one recomposed through `IKnowWords` |
 | Diagnostics | the fallback brands (`Debug`); the log of what `Words.Logger` heard |
