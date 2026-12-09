@@ -28,7 +28,7 @@ namespace PatTech.Localization {
 		/// <param name="key">The key to lookup.</param>
 		/// <param name="value">Output the localized value, or <see langword="null"/> if not found.</param>
 		/// <returns><see langword="true"/> if found, otherwise <see langword="false"/>.</returns>
-		bool TryGetValue(string key, [MaybeNullWhen(false), Localized] out string value);
+		bool TryGetValue(string key, [MaybeNullWhen(false), Localized(Origin = true)] out string value);
 	}
 
 	/// <summary>

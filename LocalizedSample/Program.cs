@@ -3,7 +3,7 @@ namespace PatTech.Localization;
 
 public static class Program
 {
-    [Localized]
+    [Localized(Origin = true)]
     static string Bye => "goodbye";
 
     public static void Main()
@@ -24,7 +24,7 @@ public static class Program
         Console.WriteLine(key);
     }
 
-    [return:Localized]
+    [return:Localized(Origin = true)]
     static string GetLocalizedMessage() {
         return "hello";
     }

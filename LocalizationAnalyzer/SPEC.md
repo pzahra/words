@@ -419,12 +419,13 @@ can move ahead of nuget.org. A release that changes the analyzer goes in this or
    before then, that commit breaks every restore.
 3. Tag `api/` on that commit, so Core and its siblings depend on the new analyzer.
 
-**The marks that wait for the pins.** `Origin` is on the attribute from 1.6.0, and the
-pinned projects cannot write it before the package that carries it is out. So the commit
-that moves the pins to 1.6.0 also writes these, which the working tree's analyzer reports
-in the meantime only when a build is pointed at it:
+**The repo's own marks.** `Origin` is on the attribute from 1.6.0, and the pinned
+projects could not write it before the package that carries it was out. So the commit
+that moved the pins to 1.6.0 wrote these too:
 
-- Core: `Describe`, both `RenderText`, `RenderKey` and `RenderCount` return a renderer's
+- Core: `IWords`' two indexers are origins: every `IWords` makes its own text, so an
+  implementation that repeats no mark, an app's own or a test's stand-in, is asked for
+  none. `Describe`, both `RenderText`, `RenderKey` and `RenderCount` return a renderer's
   `ToString()`, and are origins. `Format` and `FormatByName` return `Filled(…)`: `Filled`
   is marked the origin and the two stay plain. `ConvertValue`'s two `#…#` returns and
   `EchoWords`' indexer go to one helper that makes the marker, an origin. `LazyWords.Value`
@@ -906,7 +907,7 @@ Both readmes and the attribute's documentation describe the two marks. A project
 compiles its own copy of the attribute adds `Origin` to it before it can write the mark:
 the rule reads the named value by its name. Nothing is reported for a referenced
 assembly's members: returns are checked in the source being compiled, so an app on a Core
-built before this sees none of Core's. The repo's own marks wait for the pins (*Release
+built before this sees none of Core's. The repo's own marks came with the pins (*Release
 tracking and the package*).
 
 **Tests.** `LocalizedOriginTests`: a plain method flags a literal, a `const`, an

@@ -60,7 +60,7 @@ namespace PatTech.Utils {
 		/// <param name="value">What to describe.</param>
 		/// <param name="format">The slots to read, by their letters: <c>G</c> when none.</param>
 		/// <param name="words">The words to look the keys up in, whose registry has the app's slots: <see cref="Words.Known"/> when none.</param>
-		[return: Localized]
+		[return: Localized(Origin = true)]
 		public static string Describe(
 				this IDescribable value,
 				string? format = null,

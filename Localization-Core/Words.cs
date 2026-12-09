@@ -31,7 +31,7 @@ namespace PatTech.Localization {
 		/// and a warning is sent to <see cref="Words.Logger"/>.
 		/// </summary>
 		/// <param name="key">The key to look up, e.g. <c>"group.key"</c> or <c>"$constant"</c>.</param>
-		[Localized]
+		[Localized(Origin = true)]
 		string this[[WordsKey] string key] { get; }
 
 		/// <summary>
@@ -44,7 +44,7 @@ namespace PatTech.Localization {
 		/// </summary>
 		/// <param name="key">The key to look up.</param>
 		/// <param name="count">The count to pick the form by; a fractional one picks <c>other</c>.</param>
-		[Localized]
+		[Localized(Origin = true)]
 		string this[[WordsKey] string key, decimal count] => Words.RenderCount(this, key, count);
 
 		/// <summary>
@@ -82,7 +82,7 @@ namespace PatTech.Localization {
 		/// <param name="key">The key to look up.</param>
 		/// <param name="value">The rendered value, or <see langword="null"/> if the key is not present.</param>
 		/// <returns><see langword="true"/> if the key was found; otherwise <see langword="false"/>.</returns>
-		bool TryGetValue(string key, [MaybeNullWhen(false), Localized] out string value);
+		bool TryGetValue(string key, [MaybeNullWhen(false), Localized(Origin = true)] out string value);
 
 		/// <summary>
 		/// Applies this dictionary's cultures to the current thread and to the
@@ -178,11 +178,11 @@ namespace PatTech.Localization {
 		/// <param name="text">The template text to render.</param>
 		/// <param name="baseKey">Resolves relative references and selectors: <c>{&gt;.sub}</c> becomes <c>baseKey.sub</c>, and a dot after <c>baseKey</c> is not doubled. The text is not taken for <c>baseKey</c>'s own words, so it may refer to <c>baseKey</c> itself.</param>
 		/// <param name="args">Optional arguments for the selectors and <see cref="string.Format(string, object[])"/>; <see langword="null"/> or empty skips both.</param>
-		[return: NotNull, Localized]
+		[return: NotNull, Localized(Origin = true)]
 		public static string RenderText(
 				[DisallowNull] this IWords words,
 				[DisallowNull] string text,
-				[AllowNull] string baseKey = null,
+				[AllowNull, WordsKey(Prefix = true)] string baseKey = null,
 				[AllowNull] object[] args = null) {
 			ArgumentNullException.ThrowIfNull(words);
 			ArgumentNullException.ThrowIfNull(text);
@@ -209,7 +209,7 @@ namespace PatTech.Localization {
 		/// <param name="key">The key to look up. Keys starting with <c>$</c> are constants and are returned verbatim, without further expansion.</param>
 		/// <param name="args">Optional arguments to fill its format items with, each formatted as <see cref="string.Format(string, object[])"/> formats it; <see langword="null"/> or empty fills none, and they show as written. A provider has no language to select plural forms in, so a <c>{0#word}</c> selector needs the <see cref="IWords"/> overload.</param>
 		/// <returns>The rendered text; never <see langword="null"/>.</returns>
-		[return: NotNull, Localized]
+		[return: NotNull, Localized(Origin = true)]
 		public static string RenderKey(
 				[DisallowNull] IWordsProvider wordsProvider,
 				[DisallowNull, WordsKey] string key,
@@ -232,11 +232,11 @@ namespace PatTech.Localization {
 		/// <param name="baseKey">Resolves relative references: <c>{&gt;.sub}</c> becomes <c>baseKey.sub</c>, and a dot after <c>baseKey</c> is not doubled. If <see langword="null"/> or empty, the leading dot is simply dropped.</param>
 		/// <param name="args">Optional arguments to fill its format items with, each formatted as <see cref="string.Format(string, object[])"/> formats it; <see langword="null"/> or empty fills none, and they show as written. A <c>{0#word}</c> selector needs the <see cref="IWords"/> overload.</param>
 		/// <returns>The rendered text; never <see langword="null"/>.</returns>
-		[return: NotNull, Localized]
+		[return: NotNull, Localized(Origin = true)]
 		public static string RenderText(
 				[DisallowNull] IWordsProvider wordsProvider,
 				[DisallowNull] string text,
-				[AllowNull] string baseKey = null,
+				[AllowNull, WordsKey(Prefix = true)] string baseKey = null,
 				[AllowNull] object[] args = null) {
 			ArgumentNullException.ThrowIfNull(wordsProvider);
 			ArgumentNullException.ThrowIfNull(text);
@@ -247,7 +247,7 @@ namespace PatTech.Localization {
 		}
 
 		//key's words in a dictionary of language, whose rules read a form a reference names
-		[return: Localized]
+		[return: Localized(Origin = true)]
 		internal static string RenderKey(IWordsProvider wordsProvider, string language, string key) {
 			var rendering = new Rendering(wordsProvider, null, null, language);
 			rendering.Key(key);
@@ -266,7 +266,7 @@ namespace PatTech.Localization {
 				: baseKey.EndsWith('.') ? baseKey + key[1..]
 				: baseKey + key;
 
-		[return: Localized]
+		[return: Localized(Origin = true)]
 		internal static string RenderCount(IWords words, string key, decimal count) {
 			ArgumentNullException.ThrowIfNull(key);
 			string language = words.Language;
@@ -499,6 +499,7 @@ namespace PatTech.Localization {
 			=> Filled(known, provider, key, new Arguments(args));
 
 		//key's words in known, its selectors counting and its items filled by arguments
+		[return: Localized(Origin = true)]
 		private static string Filled(IWords known, IFormatProvider? provider, string key, Arguments arguments) {
 			var rendering = new Rendering(known.Provider, new(known.Language, arguments), new Filling(arguments, provider, known));
 			rendering.Entry(known, key);
@@ -613,7 +614,7 @@ namespace PatTech.Localization {
 			switch (parameter) {
 				case null:
 					logger.Warn("WORDS: ConverterParameter not specified.");
-					return $"#{Truncate(value?.ToString())}#";
+					return Marked(Truncate(value?.ToString()));
 				case string key:
 					return value is null
 						? known.FormatByName(provider, key, null)
@@ -621,7 +622,7 @@ namespace PatTech.Localization {
 				default: {
 					var text = Truncate(parameter.ToString());
 					logger.Warn($"WORDS: ConverterParameter expecting string, found `{text}`");
-					return $"#{text}#";
+					return Marked(text);
 				}
 			}
 
@@ -630,6 +631,11 @@ namespace PatTech.Localization {
 				return text.Length > 20 ? text[..20] : text;
 			}
 		}
+
+		//what stands where no words do, a key or a value hash-wrapped, #so#, that the
+		//mistake shows on screen
+		[return: Localized(Origin = true)]
+		internal static string Marked(string? text) => $"#{text}#";
 
 		/// <summary>
 		/// Takes a format template with named placeholders, and replaces the names with numbers.
@@ -742,7 +748,7 @@ namespace PatTech.Localization {
 		/// Returns <paramref name="key"/> wrapped as <c>#key#</c>, for any key at all.
 		/// </summary>
 		[NotNull, Localized]
-		public string this[[DisallowNull, WordsKey] string key] => $"#{key}#";
+		public string this[[DisallowNull, WordsKey] string key] => Words.Marked(key);
 
 		/// <inheritdoc cref="this[string]"/>
 		[return: NotNull, Localized]
@@ -827,7 +833,7 @@ namespace PatTech.Localization {
 			}
 		}
 
-		[AllowNull, MaybeNull]
+		[AllowNull, MaybeNull, Localized]
 		private string _Value;
 		private bool literal;
 		/// <summary>

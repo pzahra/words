@@ -8,6 +8,7 @@ namespace WordsEdit.ViewModels;
 ///     complained about. The text is one line per gripe, so it pastes well.
 /// </summary>
 public class GripesViewModel : DialogViewModel {
+	[Localized]
 	private readonly string title;
 	public override string Title => title;
 	public IReadOnlyList<string> Gripes { get; }

@@ -199,7 +199,7 @@ public class ExportViewModel : DialogViewModel {
 	}
 
 	//the formats' filters, each in its own words, joined
-	[return: Localized]
+	[return: Localized(Origin = true)]
 	private string BrowseFilter(ExportFormatRow picked) => string.Join("|", Formats.OrderBy(row => row != picked).Select(row => row.Filter));
 
 	private void DoExport() {
