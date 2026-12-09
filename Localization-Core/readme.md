@@ -297,6 +297,14 @@ Maltese's `two` reads its `few`, since only a handful of its words keep a dual
 `Words.FormKey` takes one, writes `PluralRules.Few` rather than `"few"`, so a
 typo doesn't compile.
 
+Sometimes you want the plural and have no number to hand, for a heading, say.
+A reference can ask for a form by name: `{>file#other}` reads "files", and
+falls back exactly as a count in that category would, so Filipino, which has no
+plural to give, reads "file". `{>file#one}` is the plain word. One rule keeps
+this honest: a key's words never refer to each other, so `value#other={>file}s`
+under `[file]` renders `# ∞ #s` rather than gluing an "s" onto whichever
+language the plain word came from. Write the plural out.
+
 An argument is substituted into the value and then rendered as markdown along
 with it, so an argument can carry markdown of its own — a dynamic
 `[link](appcmd:open?id=42)`, say. That is by design and deliberately not

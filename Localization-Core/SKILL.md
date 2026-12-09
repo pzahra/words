@@ -53,7 +53,8 @@ form.
 
 **The file is checked as well.** A value that names a key no file declares, as
 a reference (`{>menu.flie}`), a constant (`{$unt}`) or a plural selector
-(`{0#fiel}`), warns inside the ini, at the brace (PTL003).
+(`{0#fiel}`), warns inside the ini, at the brace (PTL003). So does a form no
+language writes for the key (`{>file#few}`), and a key named in its own words.
 
 **Name keys the way the files already do**: lowercase, words joined by `-`,
 segments by `.`, at most five segments deep (`menu.file.save-as`). A fourth
@@ -121,6 +122,13 @@ value-mt#few=fajls
 value={0} {0#file}
 ; ^ `{0#file}` splices the form of `file` that argument 0's count picks, without
 ;   printing the count: "1 file", "2 files". Named works too: {Count#file}.
+
+[files.heading]
+value=All {>file#other}
+; ^ a form by name, where there is no count: `{>key#form}` reads what a count in
+;   that category would, falling back the same way (`other`, then the plain
+;   value); `#one` is the plain value. A key's words never refer to each other:
+;   `value#other={>file}s` under `[file]` renders `# ∞ #s`. Write each form out.
 
 [$unit]
 value=m2·K/W
