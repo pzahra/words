@@ -360,8 +360,10 @@ namespace PatTech.Localization.Authoring {
 			}
 			var said = TranslationRequest.Held(key).Values.ToList();
 			var answered = TranslationRequest.Held(translated).Values.ToList();
-			var held = said.SelectMany(ParameterUse.Tokens).ToHashSet();
-			var holds = answered.SelectMany(ParameterUse.Tokens).Select(token => token.Token).ToHashSet();
+			//a reference is held by its key: the form it names ({>file#other}) is the
+			//language's to choose, Russian's many where English says other
+			var held = said.SelectMany(ParameterUse.Tokens).Select(token => (Token: ByKey(token.Token), token.Selects)).ToHashSet();
+			var holds = answered.SelectMany(ParameterUse.Tokens).Select(token => ByKey(token.Token)).ToHashSet();
 			Compare(held.Where(token => !token.Selects).Select(token => token.Token), holds, held.Select(token => token.Token), "");
 			//a parameter's format items are kept as the default writes them, since
 			//the app marks a format its argument does not take ({0:Q} for a
@@ -425,6 +427,13 @@ namespace PatTech.Localization.Authoring {
 
 				static string Links(int count) => count switch { 0 => "no link", 1 => "1 link", _ => $"{count} links" };
 			}
+
+			//{>key#form} as {>key}, where the form is a category a reference may name
+			static string ByKey(string token)
+				=> token.StartsWith("{>", StringComparison.Ordinal) && token.IndexOf('#') is > 0 and var mark
+					&& PluralRules.Names.Contains(token[(mark + 1)..^1].ToLowerInvariant())
+					? $"{token[..mark]}}}"
+					: token;
 
 			//what the default holds and the answer must keep, and what the answer holds beyond what it may
 			void Compare(IEnumerable<string> kept, HashSet<string> answer, IEnumerable<string>? allowed, string what) {

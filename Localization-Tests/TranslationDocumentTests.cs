@@ -272,6 +272,27 @@ public class TranslationDocumentTests {
 		Assert.Contains(verdict.Flags, said => said.Contains(flag));
 	}
 
+	//a reference is held by its key: the form it names is the target language's to
+	//choose, Maltese's few where English says other
+	[Fact]
+	public void AReferenceThatNamesAForm_MayNameAnotherForm_ButNoOtherKey() {
+		var patcher = IniPatcher.FromBytes(Encoding.UTF8.GetBytes(Ini(
+			"value=!en", "value-mt=Malti", "",
+			"[file]", "value=file", "value#other=files", "value-mt=fajl", "value-mt#few=fajls", "",
+			"[heading]", "value=All {>file#other}")));
+		var keys = patcher.Keys.ToDictionary(found => found.BlockKey);
+		TranslationVerdict Answer(string text)
+			=> new TranslationItem("heading", TranslationRequest.Held(keys["heading"]), new Dictionary<string, string>(), new Dictionary<string, string?> { ["value"] = text })
+				.Check(keys["heading"], "mt", new DefaultWordsProvider(keys), patcher.DefaultLanguage, new LanguageWordsProvider(keys, "mt"));
+
+		Assert.Single(Answer("Kollha {>file#few}").Writes);
+		Assert.Single(Answer("Kollha {>file#OTHER}").Writes);
+		Assert.Single(Answer("Kollha {>file}").Writes);
+		Assert.Contains(Answer("Kollha {>fajl#few}").Flags, said => said.Contains("drop {>file}, which the default holds"));
+		Assert.Contains(Answer("Kollha {>file#lots}").Flags, said => said.Contains("hold {>file#lots}, which the default does not"));
+		Assert.Contains(Answer("Kollha").Flags, said => said.Contains("drop {>file}, which the default holds"));
+	}
+
 	//some pages have one per language, so a link's target may change, but no service
 	//decides that alone: the key is written with its hand raised, the change named
 	[Fact]

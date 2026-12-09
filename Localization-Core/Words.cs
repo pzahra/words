@@ -167,6 +167,7 @@ namespace PatTech.Localization {
 				[DisallowNull, WordsKey] string key,
 				[AllowNull] object[] args = null) {
 			ArgumentNullException.ThrowIfNull(words);
+			ArgumentNullException.ThrowIfNull(key);
 			return args?.Length > 0 ? words.Format(key, args) : RenderKey(words.Provider, words.Language, key);
 		}
 		/// <summary>

@@ -987,7 +987,8 @@ on.
 value for the brace that closes it, in the runtime's parser and in the port alike, so one
 value of 40,000 open braces took half a minute. Both look within 256 characters now and
 leave the brace alone past that (the runtime's *One pass for every brace*), and stay in
-step: the parity tests read the same pieces from both.
+step: the parity tests read the same pieces from both, either side of the reach among
+them.
 
 **Tests.** The rules' suites pin what is reported, and none of it changed.
 `AnalyzerCostTests` holds a guard against each cliff, at a size that took minutes and

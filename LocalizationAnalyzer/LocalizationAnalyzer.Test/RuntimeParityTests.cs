@@ -167,6 +167,23 @@ value=the file ends in the middle of this_";
         public void AValuesBraces_NameTheKeysTheRuntimeReads(string value)
             => CollectionAssert.AreEqual(Runtime(value), Port(value), value);
 
+        //a brace that opens nothing is followed for 256 characters and no further, in both
+        //readers: within the reach it takes the reference it holds with it, and past it the
+        //brace stands alone and the reference is read
+        [TestMethod]
+        public void ABraceThatOpensNothing_IsFollowedAsFarInBothReaders()
+        {
+            int read = 0, taken = 0;
+            for (int length = 230; length <= 280; ++length)
+            {
+                var value = "{-" + new string('x', length) + "{>inside}} {>after}";
+                var runtime = Runtime(value);
+                CollectionAssert.AreEqual(runtime, Port(value), $"{length} characters in");
+                if (runtime.Count == 2) { ++read; } else { ++taken; }
+            }
+            Assert.IsTrue(read > 0 && taken > 0, $"the reach falls inside the lengths tried: {taken} taken, {read} read");
+        }
+
         //values strung from the grammar's own tokens and whole pieces, by a fixed seed: most
         //are malformed somewhere, which is where two readers would part, and many name a key
         [TestMethod]

@@ -2510,7 +2510,9 @@ translator needs nothing else:
 `words` names the document and its version, and a reader refuses another.
 `instructions` is the brief every translator gets, in English as the field
 names are: fill each null under `translation` with the item's default in the
-target language; keep every `{…}` token and code span as it is, and each link
+target language; keep every `{…}` token and code span as it is, though a
+reference that names a plural form may name the form the target's grammar asks
+for, and each link
 target unless the page has its own in the target language, and the line breaks; read `context`, `comment` and `parameters` for where the
 text shows and what each token becomes; improve a `current` translation
 rather than start over; put its own name in `translator`; return the whole
@@ -2580,7 +2582,9 @@ default across all its slots, as the translation check compares parameters
 (*Parameters*). It must keep the parameters the default uses and add none
 that no definition names; keep every reference, constant and selector the
 default holds and hold no `{…}` token the default does not, since services
-translate inside braces (`{>menu.file}` comes back `{>menu.archivio}`); keep
+translate inside braces (`{>menu.file}` comes back `{>menu.archivio}`), a
+reference being held by its key, so that `{>file#other}` may come back
+`{>file#many}`, the form Russian wants there (the runtime's *A form by name*); keep
 each format item's alignment and format as the default writes them, since
 a format its argument does not take (`{0:Q}` for a count) shows marked in the
 app, though a parameter the default does not use, which a definition

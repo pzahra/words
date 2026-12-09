@@ -1184,7 +1184,7 @@ public class MainWindowViewModel : ViewModelSaveBase {
 		string text;
 		using (Gripes.Listen(gripes)) {
 			IWordsProvider provider = PaneProvider(key, languageCode, forms);
-			text = Words.RenderKey(provider, key.BlockKey);
+			text = Words.RenderKey(provider, forms.Language, key.BlockKey);
 			List<string> complaints = [];
 			try {
 				text = Fill(key, provider, forms, WordsOperations.CultureFor(cultureCode), complaints) ?? text;

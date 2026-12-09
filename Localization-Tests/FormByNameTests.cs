@@ -113,6 +113,15 @@ public class FormByNameTests {
 	}
 
 	[Fact]
+	public void ANullKey_IsRefusedByName_ThroughEveryDoor() {
+		var en = In("en");
+
+		Assert.Throws<ArgumentNullException>(() => en.RenderKey(null!));
+		Assert.Throws<ArgumentNullException>(() => en.RenderKey(null!, [1]));
+		Assert.Throws<ArgumentNullException>(() => Words.RenderKey(en.Provider, null!));
+	}
+
+	[Fact]
 	public void ANamedForm_ReadsTheSame_HoweverItsTextIsReached() {
 		var fr = In("fr");
 
