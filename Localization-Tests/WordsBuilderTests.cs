@@ -105,6 +105,43 @@ public class WordsBuilderTests {
 	}
 
 	[Fact]
+	public void ToWords_GivenACultureToFormatWith_SpeaksTheLanguage_AndWritesNumbersAsTheCultureDoes() {
+		var originalKnown = Words.Known;
+		var originalCulture = CultureInfo.CurrentCulture;
+		var originalUiCulture = CultureInfo.CurrentUICulture;
+		var originalDefault = CultureInfo.DefaultThreadCurrentCulture;
+		var originalDefaultUi = CultureInfo.DefaultThreadCurrentUICulture;
+		try {
+			var lang = NotTheSystemsLanguage;
+			var swiss = CultureInfo.GetCultureInfo("rm-CH");
+			var builder = WordsBuilder.Create().Load(new StringReader(Ini));
+			IWords words = builder.ToWords(lang, swiss);
+
+			Assert.Equal(CultureInfo.CreateSpecificCulture(lang), words.UICulture); // the text's language
+			Assert.Equal(lang, words.Language);
+			Words.Known = words;
+			Assert.Equal(swiss, CultureInfo.CurrentCulture);                        // the culture's numbers
+			Assert.Equal(swiss, CultureInfo.DefaultThreadCurrentCulture);
+			Assert.Equal(CultureInfo.CreateSpecificCulture(lang), CultureInfo.CurrentUICulture);
+
+			// the culture given wins over the system's; none is ToWords(language)
+			Words.Known = builder.UseSystemNumbers().ToWords(lang, swiss);
+			Assert.Equal(swiss, CultureInfo.CurrentCulture);
+			Words.Known = builder.ToWords(lang, null);
+			Assert.Equal(Words.SystemCulture, CultureInfo.CurrentCulture);
+			Words.Known = builder.UseSystemNumbers(false).ToWords(lang, null);
+			Assert.Equal(CultureInfo.CreateSpecificCulture(lang), CultureInfo.CurrentCulture);
+		}
+		finally {
+			Words.Known = originalKnown;
+			CultureInfo.CurrentCulture = originalCulture;
+			CultureInfo.CurrentUICulture = originalUiCulture;
+			CultureInfo.DefaultThreadCurrentCulture = originalDefault;
+			CultureInfo.DefaultThreadCurrentUICulture = originalDefaultUi;
+		}
+	}
+
+	[Fact]
 	public void UseSystemNumbers_IsOffByDefault_AndSwitchesBackOff() {
 		var originalKnown = Words.Known;
 		var originalCulture = CultureInfo.CurrentCulture;

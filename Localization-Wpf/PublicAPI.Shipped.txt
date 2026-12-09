@@ -1,0 +1,140 @@
+#nullable enable
+const PatTech.Localization.Wpf.MarkdownParser.DefaultBaseFontSize = 13 -> float
+override PatTech.Localization.Wpf.ImageOptions.Equals(object? obj) -> bool
+override PatTech.Localization.Wpf.ImageOptions.GetHashCode() -> int
+override PatTech.Localization.Wpf.ImageOptions.ToString() -> string!
+override PatTech.Localization.Wpf.MarkdownParser.Code(string! text) -> System.Windows.Documents.Inline!
+override PatTech.Localization.Wpf.MarkdownParser.Embolden(ref System.Windows.Documents.Inline! content) -> void
+override PatTech.Localization.Wpf.MarkdownParser.Hyperlink(System.Windows.Documents.Inline! content, System.Uri! target, string? tooltip) -> System.Windows.Documents.Inline!
+override PatTech.Localization.Wpf.MarkdownParser.Image(System.Uri! source, string? altText, string? tooltip) -> System.Windows.Documents.Inline!
+override PatTech.Localization.Wpf.MarkdownParser.Italicize(ref System.Windows.Documents.Inline! content) -> void
+override PatTech.Localization.Wpf.MarkdownParser.Run(string! text) -> System.Windows.Documents.Inline!
+override PatTech.Localization.Wpf.MarkdownParser.Span(System.Collections.Generic.IEnumerable<System.Windows.Documents.Inline!>! inlines) -> System.Windows.Documents.Inline!
+override PatTech.Localization.Wpf.MarkdownParser.Subscript(ref System.Windows.Documents.Inline! content) -> void
+override PatTech.Localization.Wpf.MarkdownParser.Superscript(ref System.Windows.Documents.Inline! content) -> void
+override PatTech.Localization.Wpf.WordsExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
+PatTech.Localization.Wpf.ArrayMultiConverter
+PatTech.Localization.Wpf.ArrayMultiConverter.ArrayMultiConverter() -> void
+PatTech.Localization.Wpf.ArrayMultiConverter.Convert(object![]! values, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.ArrayMultiConverter.ConvertBack(object? value, System.Type![]! targetTypes, object? parameter, System.Globalization.CultureInfo! culture) -> object![]!
+PatTech.Localization.Wpf.AssetsImageResolver
+PatTech.Localization.Wpf.AssetsImageResolver.AssetsImageResolver() -> void
+PatTech.Localization.Wpf.AssetsImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.BrushOption
+PatTech.Localization.Wpf.BrushOption.ApplyTo(System.Windows.FrameworkElement! element, System.Windows.DependencyProperty! property) -> void
+PatTech.Localization.Wpf.BrushOption.Brush.get -> System.Windows.Media.Brush?
+PatTech.Localization.Wpf.BrushOption.IsDynamic.get -> bool
+PatTech.Localization.Wpf.BrushOption.ResourceKey.get -> string?
+PatTech.Localization.Wpf.CultureExtensions
+PatTech.Localization.Wpf.DynResImageResolver
+PatTech.Localization.Wpf.DynResImageResolver.DynResImageResolver() -> void
+PatTech.Localization.Wpf.DynResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.EnumDescriptionConverter
+PatTech.Localization.Wpf.EnumDescriptionConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.EnumDescriptionConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.EnumDescriptionConverter.EnumDescriptionConverter() -> void
+PatTech.Localization.Wpf.EnumDescriptionConverter.Format.get -> string!
+PatTech.Localization.Wpf.EnumDescriptionConverter.Format.set -> void
+PatTech.Localization.Wpf.FlagsDescriptionConverter
+PatTech.Localization.Wpf.FlagsDescriptionConverter.AsArray.get -> bool
+PatTech.Localization.Wpf.FlagsDescriptionConverter.AsArray.set -> void
+PatTech.Localization.Wpf.FlagsDescriptionConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.FlagsDescriptionConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.FlagsDescriptionConverter.Delimiter.get -> string!
+PatTech.Localization.Wpf.FlagsDescriptionConverter.Delimiter.set -> void
+PatTech.Localization.Wpf.FlagsDescriptionConverter.FlagsDescriptionConverter() -> void
+PatTech.Localization.Wpf.FlagsDescriptionConverter.Format.get -> string!
+PatTech.Localization.Wpf.FlagsDescriptionConverter.Format.set -> void
+PatTech.Localization.Wpf.FlagsDescriptionConverter.IncludeNone.get -> bool
+PatTech.Localization.Wpf.FlagsDescriptionConverter.IncludeNone.set -> void
+PatTech.Localization.Wpf.FolderImageResolver
+PatTech.Localization.Wpf.FolderImageResolver.FolderImageResolver(string! root) -> void
+PatTech.Localization.Wpf.FolderImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.Hyperlink
+PatTech.Localization.Wpf.IImageSchemeResolver
+PatTech.Localization.Wpf.IImageSchemeResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.ImageOptions
+PatTech.Localization.Wpf.ImageOptions.AltText.get -> string?
+PatTech.Localization.Wpf.ImageOptions.AltText.init -> void
+PatTech.Localization.Wpf.ImageOptions.Background.get -> PatTech.Localization.Wpf.BrushOption?
+PatTech.Localization.Wpf.ImageOptions.Background.init -> void
+PatTech.Localization.Wpf.ImageOptions.BaseFontSize.get -> double
+PatTech.Localization.Wpf.ImageOptions.BaseFontSize.init -> void
+PatTech.Localization.Wpf.ImageOptions.Foreground.get -> PatTech.Localization.Wpf.BrushOption?
+PatTech.Localization.Wpf.ImageOptions.Foreground.init -> void
+PatTech.Localization.Wpf.ImageOptions.Height.get -> double?
+PatTech.Localization.Wpf.ImageOptions.Height.init -> void
+PatTech.Localization.Wpf.ImageOptions.ImageOptions() -> void
+PatTech.Localization.Wpf.ImageOptions.ImageOptions(PatTech.Localization.Wpf.ImageOptions! original) -> void
+PatTech.Localization.Wpf.ImageOptions.Query.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+PatTech.Localization.Wpf.ImageOptions.Query.init -> void
+PatTech.Localization.Wpf.ImageOptions.Width.get -> double?
+PatTech.Localization.Wpf.ImageOptions.Width.init -> void
+PatTech.Localization.Wpf.IMarkdownParser
+PatTech.Localization.Wpf.Markdown
+PatTech.Localization.Wpf.MarkdownConverter
+PatTech.Localization.Wpf.MarkdownConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.MarkdownConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object!
+PatTech.Localization.Wpf.MarkdownConverter.MarkdownConverter() -> void
+PatTech.Localization.Wpf.MarkdownParser
+PatTech.Localization.Wpf.MarkdownParser.ImageSchemes.get -> System.Collections.Generic.Dictionary<string!, PatTech.Localization.Wpf.IImageSchemeResolver!>!
+PatTech.Localization.Wpf.MarkdownParser.MarkdownParser(float baseFontSize = 13, PatTech.Localization.ITakeException? logger = null) -> void
+PatTech.Localization.Wpf.PackImageResolver
+PatTech.Localization.Wpf.PackImageResolver.PackImageResolver() -> void
+PatTech.Localization.Wpf.PackImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.ResourceImage
+PatTech.Localization.Wpf.ResourceImage.ResourceImage(string! key, PatTech.Localization.Wpf.ImageOptions! options, bool isDynamic) -> void
+PatTech.Localization.Wpf.ResourceImage.ResourceValue.get -> object?
+PatTech.Localization.Wpf.ResourceImage.ResourceValue.set -> void
+PatTech.Localization.Wpf.ResourceVisualConverter
+PatTech.Localization.Wpf.ResourceVisualConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.ResourceVisualConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object!
+PatTech.Localization.Wpf.ResourceVisualConverter.ResourceVisualConverter() -> void
+PatTech.Localization.Wpf.ResxImageResolver
+PatTech.Localization.Wpf.ResxImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.ResxImageResolver.ResxImageResolver() -> void
+PatTech.Localization.Wpf.StaticResImageResolver
+PatTech.Localization.Wpf.StaticResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+PatTech.Localization.Wpf.StaticResImageResolver.StaticResImageResolver() -> void
+PatTech.Localization.Wpf.WordsConverter
+PatTech.Localization.Wpf.WordsConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.WordsConverter.ConvertBack(object! value, System.Type! targetType, object! parameter, System.Globalization.CultureInfo! culture) -> object?
+PatTech.Localization.Wpf.WordsConverter.WordsConverter() -> void
+PatTech.Localization.Wpf.WordsConverter.WordsConverter(PatTech.Localization.IWords? words = null, PatTech.Localization.ITakeException? logger = null) -> void
+PatTech.Localization.Wpf.WordsExtension
+PatTech.Localization.Wpf.WordsExtension.Key.get -> string!
+PatTech.Localization.Wpf.WordsExtension.Key.set -> void
+PatTech.Localization.Wpf.WordsExtension.WordsExtension() -> void
+PatTech.Localization.Wpf.WordsExtension.WordsExtension(object! key) -> void
+PatTech.Localization.Wpf.WordsExtensions
+PatTech.Localization.Wpf.WordsInline
+PatTech.Localization.Wpf.WordsInline.Args.get -> System.Collections.ObjectModel.ObservableCollection<System.Windows.Data.BindingBase!>!
+PatTech.Localization.Wpf.WordsInline.Key.get -> string!
+PatTech.Localization.Wpf.WordsInline.Key.set -> void
+PatTech.Localization.Wpf.WordsInline.Params.get -> object?
+PatTech.Localization.Wpf.WordsInline.Params.set -> void
+PatTech.Localization.Wpf.WordsInline.Refresh() -> void
+PatTech.Localization.Wpf.WordsInline.WordsInline() -> void
+static PatTech.Localization.Wpf.BrushOption.Parse(string? value) -> PatTech.Localization.Wpf.BrushOption?
+static PatTech.Localization.Wpf.CultureExtensions.Digest(this PatTech.Localization.WordsBuilder! builder, string! languageCode, bool includeFrameworkElements) -> PatTech.Localization.IWords!
+static PatTech.Localization.Wpf.CultureExtensions.Digest(this PatTech.Localization.WordsBuilder! builder, string! languageCode, out System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! languages, bool includeFrameworkElements) -> PatTech.Localization.IWords!
+static PatTech.Localization.Wpf.Hyperlink.RegisterGlobalNavigateHandler(System.Action<System.Uri!>! handler) -> System.IDisposable!
+static PatTech.Localization.Wpf.ImageOptions.operator !=(PatTech.Localization.Wpf.ImageOptions? left, PatTech.Localization.Wpf.ImageOptions? right) -> bool
+static PatTech.Localization.Wpf.ImageOptions.operator ==(PatTech.Localization.Wpf.ImageOptions? left, PatTech.Localization.Wpf.ImageOptions? right) -> bool
+static PatTech.Localization.Wpf.ImageOptions.Parse(ref System.Uri! source) -> PatTech.Localization.Wpf.ImageOptions!
+static PatTech.Localization.Wpf.ImageOptions.Parse(string? query) -> PatTech.Localization.Wpf.ImageOptions!
+static PatTech.Localization.Wpf.Markdown.GetText(System.Windows.Controls.TextBlock! element) -> string?
+static PatTech.Localization.Wpf.Markdown.SetText(System.Windows.Controls.TextBlock! element, string? value) -> void
+static PatTech.Localization.Wpf.MarkdownParser.Default.get -> PatTech.Localization.Wpf.MarkdownParser!
+static PatTech.Localization.Wpf.MarkdownParser.Default.set -> void
+static PatTech.Localization.Wpf.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement!
+static PatTech.Localization.Wpf.WordsConverter.Format(PatTech.Localization.IWords! words, object? value, string! key, System.Globalization.CultureInfo! culture) -> string?
+static PatTech.Localization.Wpf.WordsExtensions.LoadResource(this PatTech.Localization.WordsBuilder! wb, string! packUri) -> PatTech.Localization.WordsBuilder!
+static readonly PatTech.Localization.Wpf.Markdown.TextProperty -> System.Windows.DependencyProperty!
+static readonly PatTech.Localization.Wpf.ResourceImage.ResourceValueProperty -> System.Windows.DependencyProperty!
+static readonly PatTech.Localization.Wpf.WordsInline.KeyProperty -> System.Windows.DependencyProperty!
+static readonly PatTech.Localization.Wpf.WordsInline.ParamsProperty -> System.Windows.DependencyProperty!
+virtual PatTech.Localization.Wpf.ImageOptions.<Clone>$() -> PatTech.Localization.Wpf.ImageOptions!
+virtual PatTech.Localization.Wpf.ImageOptions.EqualityContract.get -> System.Type!
+virtual PatTech.Localization.Wpf.ImageOptions.Equals(PatTech.Localization.Wpf.ImageOptions? other) -> bool
+virtual PatTech.Localization.Wpf.ImageOptions.PrintMembers(System.Text.StringBuilder! builder) -> bool

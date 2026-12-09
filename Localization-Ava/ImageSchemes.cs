@@ -220,7 +220,7 @@ internal class AvaresImageResolver : IImageSchemeResolver {
 ///     character. A missing (or clamped) file resolves to nothing, which the parser
 ///     renders as the alt text.
 /// </summary>
-internal class AssetsImageResolver : IImageSchemeResolver {
+public class AssetsImageResolver : IImageSchemeResolver {
 	/// <inheritdoc/>
 	public Control? Resolve(Uri source, ImageOptions options) {
 		var filePath = ResolveAssetPath(source);

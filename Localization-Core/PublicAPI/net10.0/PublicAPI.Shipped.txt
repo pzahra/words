@@ -1,0 +1,7 @@
+#nullable enable
+PatTech.Localization.WordsConsoleExtensions
+PatTech.Localization.WordsConsoleExtensions.extension(System.Console!)
+static PatTech.Localization.WordsConsoleExtensions.extension(System.Console!).WriteWords(string! key, params object?[]! args) -> void
+static PatTech.Localization.WordsConsoleExtensions.extension(System.Console!).WriteWordsLine(string! key, params object?[]! args) -> void
+static PatTech.Localization.WordsConsoleExtensions.WriteWords(string! key, params object?[]! args) -> void
+static PatTech.Localization.WordsConsoleExtensions.WriteWordsLine(string! key, params object?[]! args) -> void

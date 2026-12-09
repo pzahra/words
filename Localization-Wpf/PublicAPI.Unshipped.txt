@@ -1,0 +1,27 @@
+#nullable enable
+*REMOVED*PatTech.Localization.Wpf.AssetsImageResolver
+*REMOVED*PatTech.Localization.Wpf.AssetsImageResolver.AssetsImageResolver() -> void
+*REMOVED*PatTech.Localization.Wpf.AssetsImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+*REMOVED*PatTech.Localization.Wpf.DynResImageResolver
+*REMOVED*PatTech.Localization.Wpf.DynResImageResolver.DynResImageResolver() -> void
+*REMOVED*PatTech.Localization.Wpf.DynResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+*REMOVED*PatTech.Localization.Wpf.IMarkdownParser
+*REMOVED*PatTech.Localization.Wpf.PackImageResolver
+*REMOVED*PatTech.Localization.Wpf.PackImageResolver.PackImageResolver() -> void
+*REMOVED*PatTech.Localization.Wpf.PackImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+*REMOVED*PatTech.Localization.Wpf.ResourceImage
+*REMOVED*PatTech.Localization.Wpf.ResourceImage.ResourceImage(string! key, PatTech.Localization.Wpf.ImageOptions! options, bool isDynamic) -> void
+*REMOVED*PatTech.Localization.Wpf.ResourceImage.ResourceValue.get -> object?
+*REMOVED*PatTech.Localization.Wpf.ResourceImage.ResourceValue.set -> void
+*REMOVED*PatTech.Localization.Wpf.ResxImageResolver
+*REMOVED*PatTech.Localization.Wpf.ResxImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+*REMOVED*PatTech.Localization.Wpf.ResxImageResolver.ResxImageResolver() -> void
+*REMOVED*PatTech.Localization.Wpf.StaticResImageResolver
+*REMOVED*PatTech.Localization.Wpf.StaticResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
+*REMOVED*PatTech.Localization.Wpf.StaticResImageResolver.StaticResImageResolver() -> void
+*REMOVED*const PatTech.Localization.Wpf.MarkdownParser.DefaultBaseFontSize = 13 -> float
+*REMOVED*static PatTech.Localization.Wpf.BrushOption.Parse(string? value) -> PatTech.Localization.Wpf.BrushOption?
+*REMOVED*static PatTech.Localization.Wpf.ImageOptions.Parse(ref System.Uri! source) -> PatTech.Localization.Wpf.ImageOptions!
+*REMOVED*static PatTech.Localization.Wpf.ImageOptions.Parse(string? query) -> PatTech.Localization.Wpf.ImageOptions!
+*REMOVED*static PatTech.Localization.Wpf.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement!
+*REMOVED*static readonly PatTech.Localization.Wpf.ResourceImage.ResourceValueProperty -> System.Windows.DependencyProperty!

@@ -28,4 +28,7 @@
   <ItemGroup>
     <None Include="readme.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <Import Project="..\PublicApi.props" />
+
 </Project>

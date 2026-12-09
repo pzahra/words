@@ -313,12 +313,28 @@ namespace PatTech.Localization {
 			=> [.. _builder.Languages.Values.SelectMany(words => words.Keys).Where(entry => entry.IndexOf('#') > 0 && !entry.StartsWith('$')).Select(BaseKey)];
 
 		/// <inheritdoc cref="ToWords(string, out IEnumerable{KeyValuePair{string, string}})"/>
-		public IWords ToWords(string languageCode) {
+		public IWords ToWords(string languageCode) => ToWords(languageCode, formatting: null);
+
+		/// <summary>
+		/// Builds a dictionary whose words are <paramref name="languageCode"/>'s and whose
+		/// numbers and dates are written as <paramref name="formatting"/> writes them:
+		/// Italian words with Swiss figures, say. The language still picks the plural
+		/// forms and is the UI culture; <paramref name="formatting"/> is the culture
+		/// <see cref="IWords.SetCulture"/> sets for the thread, which format items read,
+		/// when the dictionary is assigned to <see cref="Words.Known"/>.
+		/// </summary>
+		/// <param name="languageCode">The language to build, as <see cref="ToWords(string)"/> takes it.</param>
+		/// <param name="formatting">
+		/// The culture to format with; <see langword="null"/> is the language's own, or
+		/// the system's under <see cref="UseSystemNumbers"/>, as <see cref="ToWords(string)"/> picks.
+		/// </param>
+		/// <exception cref="ArgumentException"><paramref name="languageCode"/> does not start with a language code.</exception>
+		public IWords ToWords(string languageCode, CultureInfo? formatting) {
 			//the words go by the code the name starts with, which Flatten checks first
 			var words = Flatten(languageCode);
 			string language = LanguageCode.TryRead(languageCode, out var code) ? code.ToString() : languageCode;
 			var uiCulture = CultureOf(languageCode, language);
-			var culture = _useSystemNumbers ? Words.SystemCulture : uiCulture;
+			var culture = formatting ?? (_useSystemNumbers ? Words.SystemCulture : uiCulture);
 			//the code picks the plural forms: the culture may be the invariant one for a language .NET does not know
 			return new CulturedWords(words, culture, uiCulture) { Language = language, DescribeRegistry = _describe };
 		}

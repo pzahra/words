@@ -41,4 +41,7 @@
   <ItemGroup>
     <None Include="..\Localization-Ava\readme.md" Link="readme.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <Import Project="..\PublicApi.props" />
+
 </Project>

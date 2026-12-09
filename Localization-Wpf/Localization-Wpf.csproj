@@ -32,4 +32,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Localization-Tests" />
   </ItemGroup>
-  </Project>
+  
+  <Import Project="..\PublicApi.props" />
+
+</Project>

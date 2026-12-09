@@ -29,7 +29,7 @@
 
   <ItemGroup>
     <!-- the helpers the Avalonia tests share with the WPF and Core ones -->
-    <Compile Include="..\Localization-Tests\WordsGlobals.cs;..\Localization-Tests\LiveSource.cs;..\Localization-Tests\DescribedFlags.cs;..\Localization-Tests\PublicSurface.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Localization-Tests\WordsGlobals.cs;..\Localization-Tests\LiveSource.cs;..\Localization-Tests\DescribedFlags.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

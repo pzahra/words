@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- A package's public surface, held by its build (runtime SPEC: What stays public).
+       PublicAPI.Shipped.txt lists what the last release showed and PublicAPI.Unshipped.txt
+       what has changed since: a member made public, changed or taken away is an error
+       until Unshipped says so, as a new line or a *REMOVED* one. A release moves
+       Unshipped into Shipped. What one target framework alone shows is listed in
+       PublicAPI\<framework>\, read for that framework's build. -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
+    <!-- RS0026 and RS0027 ask that overloads not share optional parameters: advice for a
+         surface being designed, and this one is being kept as it shipped -->
+    <NoWarn>$(NoWarn);RS0026;RS0027</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
+    <AdditionalFiles Include="PublicAPI\$(TargetFramework)\PublicAPI.*.txt" />
+  </ItemGroup>
+
+</Project>
