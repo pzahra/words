@@ -31,7 +31,7 @@ namespace PatTech.Localization.Wpf {
 	///     </para>
 	/// </remarks>
 	[ContentProperty(nameof(Args))]
-	public class WordsInline : Span, IKnowWords {
+	public sealed class WordsInline : Span, IKnowWords {
 		/// <summary>Identifies the <see cref="Key"/> dependency property.</summary>
 		public static readonly DependencyProperty KeyProperty = DependencyProperty.Register(
 			nameof(Key),

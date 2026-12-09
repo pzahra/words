@@ -21,7 +21,7 @@ namespace PatTech.Localization.Wpf;
 ///     bound to it stays hidden rather than showing an empty box.
 /// </remarks>
 [ValueConversion(typeof(Enum), typeof(string), ParameterType = typeof(string))]
-public class EnumDescriptionConverter : IValueConverter {
+public sealed class EnumDescriptionConverter : IValueConverter {
 	/// <summary>
 	///     The <see cref="Extensions.Describe(Enum, string?, IWords?)"/> format used
 	///     when the binding provides no ConverterParameter. Defaults to <c>G</c>,

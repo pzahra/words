@@ -33,7 +33,7 @@ namespace PatTech.Localization.Wpf;
 ///     hold one. A <c>MultiBinding</c> or <c>PriorityBinding</c> is handed on untouched.
 ///     </para>
 /// </remarks>
-public class WordsExtension : MarkupExtension {
+public sealed class WordsExtension : MarkupExtension {
 	private string value;
 	private readonly BindingBase? wrapped;
 	private BindingBase? provided;

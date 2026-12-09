@@ -738,7 +738,7 @@ namespace PatTech.Localization {
 	/// as <c>#key#</c>. Useful in tests or previews where seeing the key is more
 	/// helpful than seeing a translation.
 	/// </summary>
-	public class EchoWords : IWords {
+	public sealed class EchoWords : IWords {
 		/// <summary>
 		/// Always the empty provider; nothing is stored here.
 		/// </summary>
@@ -784,7 +784,7 @@ namespace PatTech.Localization {
 	/// <see cref="PropertyChanged"/>, so the next read is the new language.
 	/// </summary>
 	[DebuggerDisplay("LazyWords({Key} -> {Value})")]
-	public class LazyWords : INotifyPropertyChanged, IKnowWords {
+	public sealed class LazyWords : INotifyPropertyChanged, IKnowWords {
 		/// <summary>
 		/// A <see cref="LazyWords"/> whose value is the empty string; no lookup ever occurs.
 		/// </summary>

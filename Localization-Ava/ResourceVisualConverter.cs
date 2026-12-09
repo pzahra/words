@@ -25,7 +25,7 @@ namespace PatTech.Localization.Avalonia;
 ///     A wrong-typed resource throws, as it would anywhere else in Avalonia; in a
 ///     binding, that surfaces as a binding error, the way converter exceptions do.
 /// </remarks>
-public class ResourceVisualConverter : IValueConverter {
+public sealed class ResourceVisualConverter : IValueConverter {
 	/// <inheritdoc/>
 	public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
 		=> value is null ? null : ToVisual(value, parameter as ImageOptions ?? new ImageOptions());

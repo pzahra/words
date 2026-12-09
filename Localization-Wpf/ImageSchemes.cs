@@ -41,7 +41,7 @@ namespace PatTech.Localization.Wpf {
 	///     get typed properties; everything else stays available in <see cref="Query"/>
 	///     for custom <see cref="IImageSchemeResolver"/>s with bespoke needs.
 	/// </summary>
-	public record class ImageOptions {
+	public sealed record class ImageOptions {
 		/// <summary>Requested width from <c>?width=</c>, or <see langword="null"/> for natural sizing.</summary>
 		public double? Width { get; init; }
 		/// <summary>Requested height from <c>?height=</c>, or <see langword="null"/> for the natural size (geometry, having none, defaults to the base font size).</summary>
@@ -319,7 +319,7 @@ namespace PatTech.Localization.Wpf {
 	///     say). A missing (or clamped) file resolves to nothing, rendered as the alt text.
 	/// </summary>
 	/// <param name="root">The one folder paths are allowed to resolve under.</param>
-	public class FolderImageResolver(string root) : IImageSchemeResolver {
+	public sealed class FolderImageResolver(string root) : IImageSchemeResolver {
 		/// <inheritdoc/>
 		public FrameworkElement? Resolve(Uri source, ImageOptions options) {
 			var filePath = ResolvePath(source, root);

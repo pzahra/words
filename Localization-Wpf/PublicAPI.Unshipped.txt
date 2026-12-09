@@ -1,4 +1,6 @@
 #nullable enable
+PatTech.Localization.Wpf.ImageOptions.<Clone>$() -> PatTech.Localization.Wpf.ImageOptions!
+PatTech.Localization.Wpf.ImageOptions.Equals(PatTech.Localization.Wpf.ImageOptions? other) -> bool
 *REMOVED*PatTech.Localization.Wpf.AssetsImageResolver
 *REMOVED*PatTech.Localization.Wpf.AssetsImageResolver.AssetsImageResolver() -> void
 *REMOVED*PatTech.Localization.Wpf.AssetsImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
@@ -6,6 +8,7 @@
 *REMOVED*PatTech.Localization.Wpf.DynResImageResolver.DynResImageResolver() -> void
 *REMOVED*PatTech.Localization.Wpf.DynResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
 *REMOVED*PatTech.Localization.Wpf.IMarkdownParser
+*REMOVED*PatTech.Localization.Wpf.ImageOptions.ImageOptions(PatTech.Localization.Wpf.ImageOptions! original) -> void
 *REMOVED*PatTech.Localization.Wpf.PackImageResolver
 *REMOVED*PatTech.Localization.Wpf.PackImageResolver.PackImageResolver() -> void
 *REMOVED*PatTech.Localization.Wpf.PackImageResolver.Resolve(System.Uri! source, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement?
@@ -24,3 +27,7 @@
 *REMOVED*static PatTech.Localization.Wpf.ImageOptions.Parse(string? query) -> PatTech.Localization.Wpf.ImageOptions!
 *REMOVED*static PatTech.Localization.Wpf.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Wpf.ImageOptions! options) -> System.Windows.FrameworkElement!
 *REMOVED*static readonly PatTech.Localization.Wpf.ResourceImage.ResourceValueProperty -> System.Windows.DependencyProperty!
+*REMOVED*virtual PatTech.Localization.Wpf.ImageOptions.<Clone>$() -> PatTech.Localization.Wpf.ImageOptions!
+*REMOVED*virtual PatTech.Localization.Wpf.ImageOptions.EqualityContract.get -> System.Type!
+*REMOVED*virtual PatTech.Localization.Wpf.ImageOptions.Equals(PatTech.Localization.Wpf.ImageOptions? other) -> bool
+*REMOVED*virtual PatTech.Localization.Wpf.ImageOptions.PrintMembers(System.Text.StringBuilder! builder) -> bool

@@ -13,7 +13,7 @@ namespace PatTech.Localization.Wpf {
 	/// </summary>
 	[ValueConversion(typeof(string), typeof(Span))]
 	[ValueConversion(typeof(string), typeof(TextBlock))]
-	public class MarkdownConverter : IValueConverter {
+	public sealed class MarkdownConverter : IValueConverter {
 		/// <summary>
 		///     Parses the bound value (via <see cref="object.ToString"/> if it isn't already a
 		///     string) as markdown and returns the formatted result.

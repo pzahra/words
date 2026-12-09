@@ -164,7 +164,7 @@ namespace PatTech.Localization {
 	/// files with it; what it shows of its own is <see cref="IsKeyName"/>, the answer to
 	/// whether a name can be a key's.
 	/// </summary>
-	public class WordsParser {
+	public sealed class WordsParser {
 		/// <summary>
 		/// Whether <paramref name="key"/> is a key's name (runtime SPEC: Key names): segments
 		/// of Unicode's identifier characters (UAX #31's XID_Continue) and <c>-</c>, each

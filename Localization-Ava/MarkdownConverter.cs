@@ -11,7 +11,7 @@ namespace PatTech.Localization.Avalonia;
 ///     <see cref="TextBlock"/>. For a <see cref="TextBlock"/> of your own, which keeps its
 ///     wrapping and style, set <see cref="Markdown"/>'s <c>Markdown.Text</c> on it instead.
 /// </summary>
-public class MarkdownConverter : IValueConverter {
+public sealed class MarkdownConverter : IValueConverter {
 	/// <summary>
 	///     Parses the bound value (via <see cref="object.ToString"/> if it isn't already a
 	///     string) as markdown and returns the formatted result.

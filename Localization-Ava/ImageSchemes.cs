@@ -38,7 +38,7 @@ public interface IImageSchemeResolver {
 ///     get typed properties; everything else stays available in <see cref="Query"/>
 ///     for custom <see cref="IImageSchemeResolver"/>s with bespoke needs.
 /// </summary>
-public record class ImageOptions {
+public sealed record class ImageOptions {
 	/// <summary>Requested width from <c>?width=</c>, or <see langword="null"/> for natural sizing.</summary>
 	public double? Width { get; init; }
 	/// <summary>Requested height from <c>?height=</c>, or <see langword="null"/> for the natural size (geometry, having none, defaults to the base font size).</summary>
@@ -220,7 +220,7 @@ internal class AvaresImageResolver : IImageSchemeResolver {
 ///     character. A missing (or clamped) file resolves to nothing, which the parser
 ///     renders as the alt text.
 /// </summary>
-public class AssetsImageResolver : IImageSchemeResolver {
+public sealed class AssetsImageResolver : IImageSchemeResolver {
 	/// <inheritdoc/>
 	public Control? Resolve(Uri source, ImageOptions options) {
 		var filePath = ResolveAssetPath(source);

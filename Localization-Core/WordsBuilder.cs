@@ -14,7 +14,7 @@ namespace PatTech.Localization {
 	/// <see cref="Digest(string)"/> to install the result as <see cref="Words.Known"/>
 	/// (or <see cref="ToWords(string)"/> to only build it).
 	/// </summary>
-	public class WordsBuilder {
+	public sealed class WordsBuilder {
 		/// <summary>
 		/// Creates a fresh builder with its own parser and empty language store.
 		/// </summary>

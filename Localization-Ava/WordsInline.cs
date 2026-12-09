@@ -30,7 +30,7 @@ namespace PatTech.Localization.Avalonia;
 ///     <c>Binding</c> with a <c>Source</c> and no path.
 ///     </para>
 /// </remarks>
-public class WordsInline : Span, IKnowWords {
+public sealed class WordsInline : Span, IKnowWords {
 	/// <summary>Identifies the <see cref="Key"/> styled property.</summary>
 	public static readonly StyledProperty<string?> KeyProperty =
 		AvaloniaProperty.Register<WordsInline, string?>(nameof(Key));

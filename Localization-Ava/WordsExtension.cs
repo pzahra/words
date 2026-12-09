@@ -37,7 +37,7 @@ namespace PatTech.Localization.Avalonia;
 ///     <c>MultiBinding</c> is handed on untouched.
 ///     </para>
 /// </remarks>
-public class WordsExtension : MarkupExtension {
+public sealed class WordsExtension : MarkupExtension {
 	private string value;
 	private readonly AnyBinding? wrapped;
 	private AnyBinding? provided;

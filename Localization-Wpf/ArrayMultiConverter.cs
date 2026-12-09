@@ -12,7 +12,7 @@ namespace PatTech.Localization.Wpf;
 /// single array for further processing or display. The converter does not perform any transformation on the input
 /// values; it simply aggregates them into an array. This is useful for controls or APIs that require array input from
 /// multiple sources.</remarks>
-public class ArrayMultiConverter : IMultiValueConverter {
+public sealed class ArrayMultiConverter : IMultiValueConverter {
 	/// <summary>
 	///     Copies the bound values into an <see cref="object"/> array, in binding order, exactly
 	///     as they arrived. Handy for feeding a <c>MultiBinding</c> into targets that expect

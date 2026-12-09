@@ -13,7 +13,7 @@ namespace PatTech.Localization.Wpf {
 	/// <param name="words">The Words to draw templates from; <see langword="null"/> to use <see cref="Words.Known"/>.</param>
 	/// <param name="logger">An interface for passing on logging instructions to the caller.</param>
 	[ValueConversion(typeof(object), typeof(string), ParameterType = typeof(string))]
-	public class WordsConverter(IWords? words = null, ITakeException? logger = null) : IValueConverter {
+	public sealed class WordsConverter(IWords? words = null, ITakeException? logger = null) : IValueConverter {
 		private readonly ITakeException logger = logger ?? ITakeException.Dummy;
 
 		/// <summary>

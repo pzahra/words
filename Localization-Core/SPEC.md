@@ -1324,9 +1324,23 @@ and `WordsExtension`, which XAML creates; dependency and styled properties and t
 accessors; whatever implements one of the packages' own interfaces; and the overloads
 kept hidden for binary compatibility.
 
-**What breaks.** Code outside the repo that names a narrowed member stops compiling
-against the new version, and a library built against the old one fails at the call. The
-release's notes list each narrowed member.
+**Sealed unless it is made to be extended.** A public class is `sealed` unless
+deriving from it is how it is used, since opening a class later breaks nobody and
+closing one does. These stay open: `WordsAttribute` and `TooltipAttribute`, which an
+app's own attribute derives from to carry its key or text (*Describe without the
+type*); each framework's `MarkdownParser` and Core's `ConsoleMarkdownParser`, whose
+overrides are how an app changes what a link, an image or a code span becomes; and the
+abstract ones, `MarkdownParser<TInline>` and `WordsPiece`. The rest are
+sealed: in Core `WordsBuilder`, `WordsParser`, `LazyWords` and `EchoWords`, and in the
+UI packages the converters, `WordsExtension`, `WordsInline`, `ImageOptions`, the
+resolvers, and Avalonia's `Hyperlink` and `NavigateEventArgs`. `ImageOptions` is a
+record, so sealing it also takes away what a record shows only for a derived one: the
+copy constructor, `EqualityContract` and `PrintMembers`.
+
+**What breaks.** Code outside the repo that names a narrowed member, or derives from a
+class now sealed, stops compiling against the new version, and a library built against
+the old one fails at the call. The release's notes list each narrowed member and each
+sealed class.
 
 **The surface is held by the build.** Each package builds with
 Microsoft.CodeAnalysis.PublicApiAnalyzers (`PublicApi.props`, imported by the four

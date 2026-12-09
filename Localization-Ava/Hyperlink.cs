@@ -16,7 +16,7 @@ namespace PatTech.Localization.Avalonia;
 /// hyperlink is activated, the Navigation event is raised with the associated URI. Hyperlinks are enabled for a
 /// TextBlock when the EnableHyperlinks attached property is set to <see langword="true"/>. This class is typically used
 /// to provide clickable links in rich text scenarios.</remarks>
-public class Hyperlink : Span {
+public sealed class Hyperlink : Span {
 	/// <summary>
 	///     Attached property that turns on hyperlink hit-testing for a <see cref="TextBlock"/>:
 	///     pointer handlers give links a hand cursor, a pointer-placed tooltip, and click-to-navigate.
@@ -201,7 +201,7 @@ public class Hyperlink : Span {
 /// <param name="routedEvent">The routed event being raised.</param>
 /// <param name="source">The object raising the event, typically the host <see cref="TextBlock"/>.</param>
 /// <param name="uri">The activated hyperlink's URI.</param>
-public class NavigateEventArgs(RoutedEvent? routedEvent, object? source, Uri uri) : RoutedEventArgs(routedEvent, source) {
+public sealed class NavigateEventArgs(RoutedEvent? routedEvent, object? source, Uri uri) : RoutedEventArgs(routedEvent, source) {
 	/// <summary>The activated hyperlink's URI.</summary>
 	public Uri Uri { get; } = uri;
 }

@@ -20,7 +20,7 @@ namespace PatTech.Localization.Avalonia;
 ///     format — no tooltip, say — converts to <see langword="null"/>, so a tooltip
 ///     bound to it stays hidden rather than showing an empty box.
 /// </remarks>
-public class EnumDescriptionConverter : IValueConverter {
+public sealed class EnumDescriptionConverter : IValueConverter {
 	/// <summary>
 	///     The <see cref="Extensions.Describe(Enum, string?, IWords?)"/> format used
 	///     when the binding provides no ConverterParameter. Defaults to <c>G</c>,

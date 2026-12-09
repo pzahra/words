@@ -1,4 +1,6 @@
 #nullable enable
+PatTech.Localization.Avalonia.ImageOptions.<Clone>$() -> PatTech.Localization.Avalonia.ImageOptions!
+PatTech.Localization.Avalonia.ImageOptions.Equals(PatTech.Localization.Avalonia.ImageOptions? other) -> bool
 *REMOVED*PatTech.Localization.Avalonia.AvaresImageResolver
 *REMOVED*PatTech.Localization.Avalonia.AvaresImageResolver.AvaresImageResolver() -> void
 *REMOVED*PatTech.Localization.Avalonia.AvaresImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
@@ -6,6 +8,7 @@
 *REMOVED*PatTech.Localization.Avalonia.DynResImageResolver.DynResImageResolver() -> void
 *REMOVED*PatTech.Localization.Avalonia.DynResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
 *REMOVED*PatTech.Localization.Avalonia.IMarkdownParser
+*REMOVED*PatTech.Localization.Avalonia.ImageOptions.ImageOptions(PatTech.Localization.Avalonia.ImageOptions! original) -> void
 *REMOVED*PatTech.Localization.Avalonia.ResourceImage
 *REMOVED*PatTech.Localization.Avalonia.ResourceImage.ResourceImage(string! key, PatTech.Localization.Avalonia.ImageOptions! options, bool isDynamic) -> void
 *REMOVED*PatTech.Localization.Avalonia.ResourceImage.ResourceValue.get -> object?
@@ -14,9 +17,15 @@
 *REMOVED*PatTech.Localization.Avalonia.StaticResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
 *REMOVED*PatTech.Localization.Avalonia.StaticResImageResolver.StaticResImageResolver() -> void
 *REMOVED*const PatTech.Localization.Avalonia.MarkdownParser.DefaultBaseFontSize = 13 -> float
+*REMOVED*override PatTech.Localization.Avalonia.Hyperlink.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
 *REMOVED*override PatTech.Localization.Avalonia.ResourceImage.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
 *REMOVED*override PatTech.Localization.Avalonia.ResourceImage.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
+*REMOVED*override PatTech.Localization.Avalonia.WordsInline.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
 *REMOVED*static PatTech.Localization.Avalonia.ImageOptions.Parse(ref System.Uri! source) -> PatTech.Localization.Avalonia.ImageOptions!
 *REMOVED*static PatTech.Localization.Avalonia.ImageOptions.Parse(string? query) -> PatTech.Localization.Avalonia.ImageOptions!
 *REMOVED*static PatTech.Localization.Avalonia.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control!
 *REMOVED*static readonly PatTech.Localization.Avalonia.ResourceImage.ResourceValueProperty -> Avalonia.StyledProperty<object?>!
+*REMOVED*virtual PatTech.Localization.Avalonia.ImageOptions.<Clone>$() -> PatTech.Localization.Avalonia.ImageOptions!
+*REMOVED*virtual PatTech.Localization.Avalonia.ImageOptions.EqualityContract.get -> System.Type!
+*REMOVED*virtual PatTech.Localization.Avalonia.ImageOptions.Equals(PatTech.Localization.Avalonia.ImageOptions? other) -> bool
+*REMOVED*virtual PatTech.Localization.Avalonia.ImageOptions.PrintMembers(System.Text.StringBuilder! builder) -> bool

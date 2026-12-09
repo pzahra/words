@@ -14,7 +14,7 @@ namespace PatTech.Localization.Wpf;
 /// binding. The output format can be customized using properties like IncludeNone, AsArray, Delimiter, and Format.
 /// Supports conversion to either a delimited string or an enumerable of descriptions, depending on configuration. Only
 /// enumeration values are supported; non-enum values are not converted.</remarks>
-public class FlagsDescriptionConverter : IValueConverter {
+public sealed class FlagsDescriptionConverter : IValueConverter {
 	/// <summary>
 	/// Gets or sets a value indicating whether a 'None' option is included in the selection.
 	/// </summary>
