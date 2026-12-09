@@ -386,8 +386,8 @@ LocalizedSample builds with one PTL001 and one PTL002 on purpose, against its
 ## Release tracking and the package
 
 **The rules' record.** `AnalyzerReleases.Shipped.md` lists PTL001 under Release 1.0 and
-PTL002 under Release 1.4.0; `AnalyzerReleases.Unshipped.md` holds PTL003 and PTL004, the
-second as `Disabled`. A new rule goes into Unshipped and moves under a release's heading
+PTL002 under Release 1.4.0, and PTL003 and PTL004 under Release 1.6.0, the second as
+`Disabled`; `AnalyzerReleases.Unshipped.md` holds none. A new rule goes into Unshipped and moves under a release's heading
 when that release is cut. The analyzer's build reads both files and warns when a rule the
 code reports is missing from them, or one they list is reported by no analyzer; it reads
 a rule from a descriptor written out with `new`, not from one a helper makes.

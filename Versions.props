@@ -10,7 +10,7 @@
     <!-- PatTech.Localization.Analyzer: the analyzer package's own number. The API
          packages (and the editor and samples) pin the analyzer version they depend
          on by hand, so this can move ahead of nuget.org until its tag publishes it -->
-    <AnalyzerVersion>1.5.0</AnalyzerVersion>
+    <AnalyzerVersion>1.6.0</AnalyzerVersion>
     <!-- Wordsmith, the editor, and words, the command line that ships beside it -->
     <WordsmithVersion>1.5.0</WordsmithVersion>
   </PropertyGroup>

@@ -116,8 +116,9 @@ has any (`forms: #few #other`), and the file that declares it.
 A words file is `words.ini`, or a name that ends in `-words.ini`, as the analyzer reads one: the index no
 longer takes `passwords.ini` or `app.words.ini` for one. The unknown-key inspection says "words file"
 where it said `*-words.ini`. The analyzer it ships beside gains PTL003, for the keys a words file names
-itself, and PTL004, an optional rule on how keys are named; PTL001 looks at constructors, indexers,
-attributes and initializers, and checks what a marked method returns unless it says `Origin = true`.
+itself, a key named in its own words among them, and PTL004, an optional rule on how keys are named;
+PTL001 looks at constructors, indexers, attributes and initializers, and checks what a marked method
+returns unless it says `Origin = true`; and PTL002 takes a key's base, `[WordsKey(Prefix = true)]`.
 
 ### 1.5.0
 

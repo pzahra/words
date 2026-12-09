@@ -111,7 +111,7 @@ for free. To put the attributes on strings in a project that doesn't otherwise
 use Words, reference it directly:
 
 ``` xml
-<PackageReference Include="PatTech.Localization.Analyzer" Version="1.5.0" />
+<PackageReference Include="PatTech.Localization.Analyzer" Version="1.6.0" />
 ```
 
 It adds the PTL001 to PTL004 analyzers and a small `PatTech.Localization.dll`
