@@ -352,6 +352,12 @@ POSIX `en_US` gets `en-US`'s, and `sr_Latn_RS`, which .NET refuses, gets
 `sr-Latn-RS`'s. A name that starts with no code at all is still an
 `ArgumentException`.
 
+**Another culture's figures.** `ToWords(languageCode, formatting)` builds the language's
+words with `formatting` as the culture numbers and dates are written in: Italian words
+with Swiss figures. The language still picks the plural forms and is the UI culture;
+`formatting` is the culture `SetCulture` sets for the thread, as `UseSystemNumbers` sets
+the system's, and wins over it. `null` is `ToWords(languageCode)`.
+
 **A field that is no code.** A field like `value-english=` is read past, along
 with its continuation lines, and reported through
 `IWordsParserConsumer.VisitBadLanguage`. A runtime warns `WP:LANG`; the
@@ -484,8 +490,9 @@ one level (*Which form a count reads*). `Debug` brands a form that fell back
 as it brands a value, and marks 🎲 a count whose category has no form, on the
 text it reads instead (*Which form a count reads*). The mark is the forms' alone: a block
 whose name holds a `#` is no key (*Key names*), skipped with `WP:NAME`, and a form that is none is warned about
-(`WP:FORM`) — one on a label, `#one` (the plain value is that form), or a
-category CLDR does not have — which is left out.
+(`WP:FORM`) — one on a label, one on a constant, whose value is text in every
+language, `#one` (the plain value is that form), or a category CLDR does not
+have — which is left out.
 
 ```ini
 [word]
@@ -1248,7 +1255,8 @@ only the tooling used, or nothing did, is not part of that.
   `WordsParser.IsKeyName` stays: it is how anything asks whether a name is a key's.
 - The providers behind a dictionary, `DictionaryWordsProvider` and
   `ReadOnlyWordsProvider`, and `CulturedWords`, which holds one: an app reaches its words
-  through `IWords` and builds them with `WordsBuilder`.
+  through `IWords` and builds them with `WordsBuilder`, whose `ToWords(languageCode,
+  formatting)` is what `CulturedWords` was constructed by hand for.
 - `LanguageCode`.
 - The general helpers that sat on every `Enum` and sequence a consumer has:
   `Extensions.GetEnumMemberAttribute`, the three `GetEnumMemberInfo`, `TryGetGroup`, the
@@ -1257,10 +1265,11 @@ only the tooling used, or nothing did, is not part of that.
 **Internal in WPF and Avalonia.** `ResourceImage`; `ImageOptions.Parse` and
 `BrushOption.Parse`; `ResourceVisualConverter.ToVisual`;
 `MarkdownParser.DefaultBaseFontSize`; the package's own `IMarkdownParser`; and the image
-scheme resolvers the packages register themselves (`AssetsImageResolver`,
-`StaticResImageResolver`, `DynResImageResolver`, and WPF's `PackImageResolver` and
-`ResxImageResolver`, Avalonia's `AvaresImageResolver`). `FolderImageResolver` stays: an
-app constructs it with its folder.
+scheme resolvers the packages register themselves (`StaticResImageResolver`,
+`DynResImageResolver`, WPF's `AssetsImageResolver`, `PackImageResolver` and
+`ResxImageResolver`, and Avalonia's `AvaresImageResolver`). The resolver an app
+constructs itself for files beside it stays: WPF's `FolderImageResolver`, given its
+folder, and Avalonia's `AssetsImageResolver`, which has no other.
 
 **Public for a reason the compiler does not see.** `LazyWords.Value` and
 `TriggerWords.Pulse`, which bindings reach by name, and so their types; the converters
@@ -1272,22 +1281,31 @@ kept hidden for binary compatibility.
 against the new version, and a library built against the old one fails at the call. The
 release's notes list each narrowed member.
 
+**The surface is held by the build.** Each package builds with
+Microsoft.CodeAnalysis.PublicApiAnalyzers (`PublicApi.props`, imported by the four
+projects, and no part of what they ship). `PublicAPI.Shipped.txt` beside the project
+lists what the last release showed, and `PublicAPI.Unshipped.txt` what has changed since:
+a new member as its line, one taken away as a `*REMOVED*` line. A public or protected
+member the lists do not account for, added, changed or gone, is a build error (RS0016,
+RS0017), at the member, in every target framework. A line is the member's whole
+signature under its type: its parameters with their names, defaults and `ref` kinds,
+nullability, `static`, `abstract`, `virtual` and `override`, a constant's value, and
+`get`, `set` or `init`. What only .NET 10 shows, Core's `Console` extensions, is listed
+in `PublicAPI\net10.0\`. A release moves Unshipped into Shipped. The lists do not record
+whether a member is public or protected, a type's `sealed` or its base and interfaces, or
+attributes, `[WordsKey]` and `[Localized]` among them.
+
 **Tests.** Every suite passes with the friends named, the UI packages' among them with
-none. `PublicSurfaceTests` and `AvaPublicSurfaceTests` hold each package's built assembly
-to a list kept beside it (`PublicApi.txt`): every public type with its public and
-protected members. A member made public by accident, or narrowed, fails the test with
-what was added and what went, and `WORDS_ACCEPT_PUBLIC_API=1` writes the lists afresh
-once the change is meant.
+none, and every package builds with its lists.
 
 ## A form by name
 
 A selector picks a key's form by a count (*Plural forms*). A reference picks one by name,
 where no number stands: a heading "Files", "all of the files".
 
-**The reference.** `{>key#form}` is a reference to `key` in the named form, and
-`{$name#form}` to a constant in it. `form` is a CLDR category: `zero`, `one`, `two`,
-`few`, `many`, `other`, in any case. A relative key takes a form as an absolute one does:
-`{>.n#other}`.
+**The reference.** `{>key#form}` is a reference to `key` in the named form. `form` is a
+CLDR category: `zero`, `one`, `two`, `few`, `many`, `other`, in any case. A relative key
+takes a form as an absolute one does: `{>.n#other}`.
 
 **What it reads.** What a count in that category reads (*Which form a count reads*): the
 form, else, for an optional category, the form it reads instead, else the key's `other`
@@ -1296,11 +1314,13 @@ which writes no forms, and Maltese's plain word, which is its `other`. `one` is 
 value, the form a language always has, and `{>word#one}` reads it. A category the
 language does not have, `few` in English, falls the same way, to `other`. A key's words
 are a unit here as for a count: the forms come from the level that has any of the key's
-words. A constant has no forms, and reads its value.
+words.
 
 **What it is not.** A name that is no category, `{>word#lots}`, is no form of the key: it
 renders `#word#lots#` and warns as a missing key does. A key that is missing renders
-`#word#`, the form aside, since no form of nothing can be read.
+`#word#`, the form aside, since no form of nothing can be read. A constant has no forms,
+to write (*Plural forms*) or to name: `{$name#other}` and `{$name#one}` are entries
+nothing writes, and render `#$name#other#` with the warning a missing constant gets.
 
 **A provider on its own.** An `IWords` reads a named form in its language, through its
 indexers, `RenderKey`, `RenderText` and the `Format` family. `Words.RenderKey` and
@@ -1330,9 +1350,10 @@ itself reads that entry and nothing in its place. `Words.FormKey` names the entr
 category reads, and is what the reference reads through.
 
 **The analyzer and the tooling.** PTL003 passes `#one` for a declared key, reports a name
-that is no category and a form no language writes for the key, since such a reference
-only ever reads the fallback, and reports a key named in its own words (the analyzer's
-*PTL003*). The editor's and `words`' reading of a key's parameters (`ParameterUse`)
+that is no category, a form no language writes for the key, since such a reference
+only ever reads the fallback, and any form of a constant, and reports a key named in its
+own words (the analyzer's *PTL003*). The editor keeps a form a file writes on a constant,
+with a gripe that a runtime ignores it. The editor's and `words`' reading of a key's parameters (`ParameterUse`)
 follows a named form as the runtime reads it, in the language it checks, and cuts the
 same circle.
 
@@ -1341,8 +1362,9 @@ the stand-in an optional category reads, `other` where the key or the language l
 category, and the plain value where the language writes no forms or has one category;
 `#one` reads the plain value, and a form's name in any case; it reads the same through
 the indexer, `RenderKey`, `Format` and `RenderText` with arguments; a provider on its own
-reads the form, then `other`, then the plain value; a relative key and a constant take a
-form; a form's relative references are its key's; a name that is no category and a
+reads the form, then `other`, then the plain value; a relative key takes a form; a
+constant has none, written, where it is left out with `WP:FORM`, or named; a form's
+relative references are its key's; a name that is no category and a
 missing key render marked and warn; under `Debug` a named form that fell back is marked
 🎲 and one that did not is not; and a form that names its key's plain value is circular,
 as a plain value that names its own form is, wherever it is referred to.
