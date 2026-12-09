@@ -56,8 +56,7 @@ public class LiveWpfTests {
 
 	/// <summary>
 	///     WPF elements insist on an STA thread; xunit runs MTA. Bridge the gap, with a
-	///     synchronization context, as a WPF UI thread has, so the one trigger homes here
-	///     and not on the thread of a test before (<see cref="TriggerWords.Watch"/>).
+	///     synchronization context, as a WPF UI thread has.
 	/// </summary>
 	private static void RunSta(Action action) {
 		ExceptionDispatchInfo? error = null;

@@ -349,23 +349,59 @@ public class RenderScopeTests {
 		}
 	}
 
-	[Fact]
-	public void AWatchFromAThreadWithNoContext_LeavesTheTriggerWhereAUiThreadPutIt() {
-		using var globals = new WordsGlobals();
-		WordsBuilder.Create().LoadString("value-de=Deutsch\n\n[k]\nvalue=x\nvalue-de=y\n").Live().Digest("en");
-		var ui = new CountingContext();
+	//posts go nowhere, as a dispatcher's do once its thread has shut down
+	private sealed class GoneContext : SynchronizationContext {
+		public override void Post(SendOrPostCallback d, object? state) { }
+	}
+
+	//the trigger a thread of its own, under context, registers, and the one it reads back
+	private static (TriggerWords Watched, TriggerWords Read) WatchOnAThread(SynchronizationContext? context) {
+		TriggerWords? watched = null, read = null;
 		var thread = new Thread(() => {
-			SynchronizationContext.SetSynchronizationContext(ui);
-			TriggerWords.Watch();
+			SynchronizationContext.SetSynchronizationContext(context);
+			watched = TriggerWords.Watch();
+			read = TriggerWords.Instance;
 		});
 		thread.Start();
 		thread.Join();
-		Task.Run(TriggerWords.Watch).Wait(); //a pool thread, no context
-		int pulse = TriggerWords.Instance.Pulse;
+		return (watched!, read!);
+	}
+
+	private const string TwoLanguages = "value-de=Deutsch\n\n[k]\nvalue=x\nvalue-de=y\n";
+
+	[Fact]
+	public void EachThreadHasItsOwnTrigger_PulsedOnItsOwnContext() {
+		using var globals = new WordsGlobals();
+		WordsBuilder.Create().LoadString(TwoLanguages).Live().Digest("en");
+		var ui = new CountingContext();
+		var second = new CountingContext();
+		var (first, firstRead) = WatchOnAThread(ui);
+		var (other, _) = WatchOnAThread(second);
+		var (bare, _) = WatchOnAThread(null); //a thread with no context, as a pool thread is
 
 		Words.SwitchLanguage("de");
 
-		Assert.Equal(1, ui.Posts); //the pulse went to the UI thread's context
-		Assert.Equal(pulse + 1, TriggerWords.Instance.Pulse);
+		Assert.Same(first, firstRead); //Instance is the thread's own, the one Watch registered
+		Assert.NotSame(first, other);
+		Assert.NotSame(first, bare);
+		Assert.NotSame(other, bare);
+		Assert.Equal(1, ui.Posts);     //each pulse went to its own thread's context
+		Assert.Equal(1, second.Posts);
+		Assert.Equal((1, 1, 1), (first.Pulse, other.Pulse, bare.Pulse));
+	}
+
+	[Fact]
+	public void AThreadThatWatchesLater_AndIsGone_TakesNoOtherThreadsPulse() {
+		using var globals = new WordsGlobals();
+		WordsBuilder.Create().LoadString(TwoLanguages).Live().Digest("en");
+		var ui = new CountingContext();
+		var (first, _) = WatchOnAThread(ui);
+		var (splash, _) = WatchOnAThread(new GoneContext()); //a second UI thread, come and gone
+
+		Words.SwitchLanguage("de");
+
+		Assert.Equal(1, ui.Posts);
+		Assert.Equal(1, first.Pulse);  //the first thread's bindings still hear the swap
+		Assert.Equal(0, splash.Pulse); //the pulse posted to the thread that is gone is lost with it
 	}
 }

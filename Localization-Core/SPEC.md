@@ -147,17 +147,12 @@ the same way. Avalonia takes the same hoist, so the twins match; its
 only where it exists. This is display-only: the hoisted converters are one-way
 (`ConvertBack` throws), which localization is.
 
-**The trigger.** `TriggerWords.Instance`, in Core: one keyless `IKnowWords` for the
-whole process, carrying no text, only the pulse — a `Pulse` count that raises
-`PropertyChanged` on every swap. The extension registers it
-(`TriggerWords.Watch()`) when it builds a live multi-binding; off, it never
-pulses. An app can give its own multi-bindings the same leg. Being one, it has
-one home: a `Watch()` from a thread with no synchronization context (a pool
-thread, a service at startup) leaves it where a UI thread put it. A WPF app
-with a second UI thread, such as a splash screen or a tool window on its own
-Dispatcher, still moves it with that thread's `Watch()`; one trigger per
-synchronization context waits until somebody needs it (*One trigger per
-synchronization context*).
+**The trigger.** `TriggerWords`, in Core: a keyless `IKnowWords` carrying no
+text, only the pulse — a `Pulse` count that raises `PropertyChanged` on every
+swap. Each thread has its own (*One trigger per thread*). The extension
+registers its thread's (`TriggerWords.Watch()`) when it builds a live
+multi-binding; off, it never pulses. An app can give its own multi-bindings
+the same leg.
 
 **Rendering controls.** A control that renders Words itself rather than handing a
 string to a property — `WordsInline`, on both frameworks — implements
@@ -703,8 +698,7 @@ type counts, a float's fraction is `other`, and a double's sixteenth digit
 picks; the runtime's
 default language is trimmed and cased; `blo`, `cv`, `kok` and `sgs` count by
 CLDR 48; the tables refuse to be changed; `CulturedWords`' indexers are
-`[Localized]`; a pool thread's `TriggerWords.Watch()` leaves the trigger on its
-UI thread.
+`[Localized]`.
 
 ---
 
@@ -1159,17 +1153,38 @@ and not; `WordsInline` with bound arguments; the converters, images and links.
 The 12 package's assembly answers the same XAML namespace, and `Sample-Ava` runs
 on it.
 
-## One trigger per synchronization context
+## One trigger per thread
 
-*Planned, not built.*
+Each thread has its own `TriggerWords` (*Live language switching*).
+`TriggerWords.Instance` is the calling thread's, made when first asked for, and
+`TriggerWords.Watch()` registers that one and returns it. A swap pulses each
+registered trigger on the synchronization context its thread had when it
+registered, and one whose thread had none where the swap is made.
 
-`TriggerWords` is one for the process, and lives on the UI thread whose
-`Watch()` came last (*Live language switching*). A WPF app with a second UI
-thread, a splash screen or a tool window on its own Dispatcher, moves it there
-with that thread's `Watch()`. The shape: a trigger per synchronization context,
-each multi-binding taking its own thread's, and a swap pulsing each on its
-own context. The context-less half is built: a `Watch()` from a thread with no
-context leaves the trigger where it was.
+So no thread's call moves another's trigger. A WPF app's second UI thread, a
+splash screen or a tool window on its own Dispatcher, registers its own, and
+when that thread ends, the pulse posted to it is lost with it while the main
+window's bindings go on hearing theirs. A pool thread's `Watch()` gets a
+trigger of its own too.
+
+The key is the thread and not the context, because WPF hands a thread a new
+context object for each dispatcher operation: by context, one window's
+bindings would listen to as many triggers as the operations that built them.
+
+Read the trigger on the thread whose bindings listen. `Instance` read on one
+thread and `Watch()` called on another are two triggers, and the first never
+pulses.
+
+A binding wrapped in `{l:Words}` inside a WPF template is built once for the
+template, so every element the template makes listens to the trigger of the
+thread that first used it; WPF carries a property change across threads, so
+they follow for as long as that thread lives.
+
+**Tests.** Three threads, two with a context and one without, each get a
+trigger of their own, the same from `Instance` as from `Watch()`, and one swap
+pulses each once, the two posted to their own contexts. A thread that
+registers later under a context whose posts go nowhere takes nothing from the
+first: the first is still pulsed, on its context.
 
 ## What an agent meets
 
