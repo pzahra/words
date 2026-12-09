@@ -118,6 +118,37 @@ public class ParameterUseTests {
 	}
 
 	[Fact]
+	public void AFormNamedInAReference_IsFollowedAsWordsReadsIt_AndNoWordOfAKeyReadsAnotherOfItsOwn() {
+		var keys = Keys("""
+			value=!en
+			value-ru=Русский
+
+			[word]
+			value=word
+			value#other={4} words
+			value-ru=слово
+			value-ru#other={5} слова
+
+			[k]
+			value={>word#other} {>word#ONE}
+			value-ru={>word#few}
+
+			[item]
+			value=item
+			value#other={>item}s
+
+			[lots]
+			value={>word#lots}
+			""");
+
+		Assert.Equal(["4"], InDefault(keys, "k", "en").Names);     //the form's {4}, and the plain value's nothing
+		Assert.Equal(["5"], InLanguage(keys, "k", "ru").Names);    //no few: its other, as a count reads
+		Assert.True(InDefault(keys, "item", "en").Circular);       //a form that names its plain value
+		Assert.False(InDefault(keys, "k", "en").Circular);
+		Assert.True(InDefault(keys, "lots", "en").Unfollowed);     //a name that is no category is no entry
+	}
+
+	[Fact]
 	public void AReferenceOrASelectorTheWordsDoNotHave_FindsNothing_AndSaysSo() {
 		var keys = Keys("""
 			[k]

@@ -11,8 +11,11 @@ namespace PatTech.Localization {
 		//format items are written as, filled or numbered for string.Format. Each value is
 		//read into its pieces once, and what a reference or a selector brings in is rendered
 		//as pieces of its own, never re-read with the text around it
-		private sealed class Rendering(IWordsProvider provider, Selecting? selecting, Items? items) {
+		private sealed class Rendering(IWordsProvider provider, Selecting? selecting, Items? items, string? language = null) {
 			private readonly StringBuilder written = new();
+			//the language a form named in a reference is read in: the one the selectors count
+			//in, or the dictionary's; a provider rendered on its own has none
+			private readonly string? formsIn = language ?? selecting?.Language;
 			//the entries being rendered, for the circular cut
 			private readonly Stack<string> path = new();
 
@@ -21,8 +24,10 @@ namespace PatTech.Localization {
 			//entry's words, rendered against the key they are words of, however the entry
 			//was reached
 			public void Key(string entry) {
-				if (path.Contains(entry)) {
-					Logger.Warn($"WORDS:CIRC:`{entry}` <- `{string.Join("` <- `", path)}`");
+				//no word of a key reads another of its own: a form may fall back to the plain
+				//value, and the plain value may be another level's
+				if (path.Count > 0 && OnPath(entry)) {
+					Logger.Warn($"WORDS:CIRC:`{KeyOf(entry)}` <- `{string.Join("` <- `", path)}`");
 					Text("# ∞ #");
 					return;
 				}
@@ -48,6 +53,18 @@ namespace PatTech.Localization {
 				finally {
 					path.Pop();
 				}
+			}
+
+			//whether any of entry's key's words are being rendered, plain or a form; asked
+			//only below the first key, so a lookup on its own pays nothing for it
+			private bool OnPath(string entry) {
+				string key = KeyOf(entry);
+				foreach (string on in path) {
+					if (KeyOf(on) == key) {
+						return true;
+					}
+				}
+				return false;
 			}
 
 			//entry's words from the provider, so each reference and selector resolves against
@@ -96,10 +113,10 @@ namespace PatTech.Localization {
 							Text(run.Value);
 							break;
 						case WordsPiece.Reference reference:
-							Key(Relative(reference.Key, key));
+							Key(Referred(provider, formsIn, Relative(reference.Key, key)));
 							break;
 						case WordsPiece.Constant constant:
-							Key(constant.Key);
+							Key(Referred(provider, formsIn, constant.Key));
 							break;
 						case WordsPiece.Selector selector when selecting is not null:
 							Select(selecting, selector.Argument, Relative(selector.Key, key));

@@ -167,7 +167,7 @@ namespace PatTech.Localization {
 				[DisallowNull, WordsKey] string key,
 				[AllowNull] object[] args = null) {
 			ArgumentNullException.ThrowIfNull(words);
-			return args?.Length > 0 ? words.Format(key, args) : RenderKey(words.Provider, key);
+			return args?.Length > 0 ? words.Format(key, args) : RenderKey(words.Provider, words.Language, key);
 		}
 		/// <summary>
 		/// <see cref="RenderText(IWordsProvider, string, string, object[])"/> in this
@@ -186,7 +186,9 @@ namespace PatTech.Localization {
 			ArgumentNullException.ThrowIfNull(words);
 			ArgumentNullException.ThrowIfNull(text);
 			if (!(args?.Length > 0)) {
-				return RenderText(words.Provider, text, baseKey);
+				var plain = new Rendering(words.Provider, null, null, words.Language);
+				plain.Value(text, baseKey);
+				return plain.ToString();
 			}
 			//the text is the caller's, not baseKey's words, so it may refer to baseKey and
 			//select its forms, as it may without arguments
@@ -243,9 +245,17 @@ namespace PatTech.Localization {
 			return rendering.ToString();
 		}
 
+		//key's words in a dictionary of language, whose rules read a form a reference names
+		[return: Localized]
+		internal static string RenderKey(IWordsProvider wordsProvider, string language, string key) {
+			var rendering = new Rendering(wordsProvider, null, null, language);
+			rendering.Key(key);
+			return rendering.ToString();
+		}
+
 		//the key an entry is words of: the entry itself, or for a form (word#other) the
 		//key it is a form of, so a form's {>.sub} is its key's sub
-		private static string KeyOf(string entry) => entry.IndexOf('#') is > 0 and var mark ? entry[..mark] : entry;
+		internal static string KeyOf(string entry) => entry.IndexOf('#') is > 0 and var mark ? entry[..mark] : entry;
 
 		//.sub under baseKey; with no base the dot is dropped, as it is after a base that
 		//ends in one
@@ -259,7 +269,7 @@ namespace PatTech.Localization {
 		internal static string RenderCount(IWords words, string key, decimal count) {
 			ArgumentNullException.ThrowIfNull(key);
 			string language = words.Language;
-			var rendering = new Rendering(words.Provider, null, null);
+			var rendering = new Rendering(words.Provider, null, null, language);
 			rendering.Entry(words, FormKey(words.Provider, language, key, PluralRules.Select(language, count)));
 			return rendering.ToString();
 		}
@@ -287,6 +297,33 @@ namespace PatTech.Localization {
 				}
 				if (PluralRules.Optional(language).TryGetValue(form, out string? standIn) && provider.ContainsKey($"{key}#{standIn}")) {
 					return $"{key}#{standIn}";
+				}
+				if (provider.ContainsKey($"{key}#{PluralRules.Other}")) {
+					return $"{key}#{PluralRules.Other}";
+				}
+			}
+			return key;
+		}
+
+		//the entry a reference reads, as it is written: a key, or a key in a form by name
+		//(word#other, in any case), which reads what a count in that category reads,
+		//FormKey's entry in the dictionary's language. A name that is no category is no
+		//form, and stays the entry nothing writes. A provider rendered on its own has no
+		//language to ask which categories there are or what stands in for one, and reads
+		//the form, else other, else the plain value
+		internal static string Referred(IWordsProvider provider, string? language, string named) {
+			int mark = named.IndexOf('#');
+			string? form = mark > 0 ? named[(mark + 1)..].ToLowerInvariant() : null;
+			if (form is null || !PluralRules.Names.Contains(form)) {
+				return named;
+			}
+			string key = named[..mark];
+			if (language is not null) {
+				return FormKey(provider, language, key, form);
+			}
+			if (form != PluralRules.One) {
+				if (provider.ContainsKey($"{key}#{form}")) {
+					return $"{key}#{form}";
 				}
 				if (provider.ContainsKey($"{key}#{PluralRules.Other}")) {
 					return $"{key}#{PluralRules.Other}";

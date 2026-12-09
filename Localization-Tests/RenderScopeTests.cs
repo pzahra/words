@@ -113,7 +113,7 @@ public class RenderScopeTests {
 	}
 
 	[Fact]
-	public void ReferringToAKeyThatSelectsItsOwnForms_IsCircular_ButAFormMayReferToItsPlainValue() {
+	public void ReferringToAKeyThatSelectsItsOwnForms_IsCircular_AsAFormThatRefersToItsPlainValueIs() {
 		using var globals = new WordsGlobals();
 		var logger = new CaptureLogger();
 		Words.Logger = logger;
@@ -121,8 +121,9 @@ public class RenderScopeTests {
 
 		Assert.Equal("2 # ∞ #", en.Format("refers", 2));
 		Assert.Contains(logger.Messages, message => message.StartsWith("WORDS:CIRC:`files`"));
-		Assert.Equal("items", en["item", 2]);
-		Assert.Equal("items", en.RenderText("{0#item}", null, [2]));
+		Assert.Equal("# ∞ #s", en["item", 2]); //rendered "items" before a form could be named
+		Assert.Equal("# ∞ #s", en.RenderText("{0#item}", null, [2]));
+		Assert.Contains(logger.Messages, message => message.StartsWith("WORDS:CIRC:`item`"));
 	}
 
 	[Fact]

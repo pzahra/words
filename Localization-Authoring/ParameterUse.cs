@@ -277,7 +277,7 @@ namespace PatTech.Localization.Authoring {
 								Use(item.Argument);
 								break;
 							case WordsPiece.Reference reference:
-								Reference(Relative(reference.Key, key));
+								Reference(PatTech.Localization.Words.Referred(provider, language, Relative(reference.Key, key)));
 								break;
 							case WordsPiece.Selector selector:
 								Use(selector.Argument);
@@ -293,12 +293,13 @@ namespace PatTech.Localization.Authoring {
 			}
 
 			//a key's words, rendered against the key they are words of, a form's against its
-			//key; a constant's are text
+			//key; a constant's are text. No word of a key reads another of its own
 			private void Reference(string entry) {
 				if (entry.StartsWith('$')) {
 					return;
 				}
-				if (path.Contains(entry)) {
+				string key = PatTech.Localization.Words.KeyOf(entry);
+				if (path.Any(on => PatTech.Localization.Words.KeyOf(on) == key)) {
 					circular = true;
 					return;
 				}
@@ -306,7 +307,7 @@ namespace PatTech.Localization.Authoring {
 					unfollowed = true;
 				}
 				else {
-					Words(words, entry, entry.IndexOf('#') is > 0 and var mark ? entry[..mark] : entry);
+					Words(words, entry, key);
 				}
 			}
 

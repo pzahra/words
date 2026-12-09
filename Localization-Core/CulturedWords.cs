@@ -62,7 +62,7 @@ namespace PatTech.Localization {
 		public string GetValue([WordsKey] string key) {
 			ArgumentNullException.ThrowIfNull(key);
 
-			return Words.RenderKey(Provider, key);
+			return Words.RenderKey(Provider, Language, key);
 		}
 		/// <inheritdoc/>
 		public bool TryGetValue(string key, [MaybeNullWhen(false)] out string value) {
