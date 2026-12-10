@@ -276,6 +276,39 @@ value-it#other=Parole
 		Assert.Equal("Kelma", words["word", 11]); //many reads other, and then its own plain value
 	}
 
+	//the runtime merges each language across the files before it flattens, so an earlier
+	//file's translation and its forms stand beside a later file that only changes the default
+	[Fact]
+	public void Providers_MergeEachLanguageAcrossFiles_AsTheRuntimeFlattensThem() {
+		const string first = @"value=!en
+value-mt=Malti
+
+[file]
+value=file
+value-mt=fajl
+value-mt#few=fajls
+
+[heading]
+value={>file#two}
+value-mt={>file#two}
+";
+		const string second = @"[file]
+value=document
+";
+		var session = new WordsSession();
+		WordsFile one = session.Load(new StringReader(first.ReplaceLineEndings()), "First.ini");
+		session.Load(new StringReader(second.ReplaceLineEndings()), "Second.ini");
+		var runtime = WordsBuilder.Create().LoadString(first).LoadString(second);
+
+		foreach (string? code in new[] { null, "mt" }) {
+			IWords words = runtime.ToWords(code ?? "en");
+			string preview = Words.RenderKey(session.Provider(session.Files, one.Keys["heading"], code), code ?? "en", "heading");
+			Assert.Equal(Words.RenderKey(words.Provider, words.Language, "heading"), preview);
+		}
+		Assert.Equal("fajls", Words.RenderKey(session.Provider(session.Files, one.Keys["heading"], "mt"), "mt", "heading"));
+		Assert.Equal("document", session.Provider(session.Files)["file"]);
+	}
+
 	//a constant has no forms to the runtime, so the preview reads none, whatever its block keeps
 	[Fact]
 	public void Providers_ReadNoFormOfAConstant() {

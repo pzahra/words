@@ -1606,10 +1606,13 @@ is. Whatever names a key names its file beside it:
   would.
 - **Previews and checks.** The preview provider stacks the files' stores in
   tree order, the later winning, as `WordsBuilder` stacks the files it loads
-  (`Provider(files)`), and puts the selected key above them
-  (`Provider(files, shown)`), so a later file's key of its name never stands
-  in for it. A reference is a key's name as written, and reads as the runtime
-  reads it, with no prefix to probe for. The parameter and translation checks,
+  (`Provider(files)`): language by language, so a key's value and each of its
+  forms in a language are the latest file's that has them, and an earlier
+  file's translation stands beside a later file's default, as the runtime
+  merges each language's files before it falls back. It puts the selected key
+  above them (`Provider(files, shown)`), so a later file's key of its name
+  never stands in for the words it has. A reference is a key's name as
+  written, and reads as the runtime reads it, with no prefix to probe for. The parameter and translation checks,
   the `enum` input's prefix and a key's followers look through the same stack.
 - **Writing.** `KeyTree` builds a file's tree from the file alone, its root
   labelled by nothing and carrying the file, as the editor's root does

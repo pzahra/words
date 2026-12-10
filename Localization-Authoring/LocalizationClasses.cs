@@ -374,12 +374,16 @@ namespace PatTech.Localization.Authoring {
 	}
 
 	/// <summary>
-	///     Resolves a key against stacked stores the way a host app stacking
-	///     dictionaries would: a key, or a reference like <c>{&gt;group.key}</c> or
-	///     <c>{$constant}</c>, is the name a file writes, found in the latest store
-	///     that has it. A plural form, <c>key#few</c>, is there when the key has it at
-	///     the first of the language, its family and the default that has any of its
-	///     words, the way the runtime flattens forms.
+	///     Resolves a key against stacked stores the way the runtime flattens the
+	///     files it loads: a key, or a reference like <c>{&gt;group.key}</c> or
+	///     <c>{$constant}</c>, is the name a file writes, there when any store has it.
+	///     Its words are merged by language first, as the runtime merges each
+	///     language's files: at each of the language, its family and the default, the
+	///     plain value and each form are the latest store's that has them, so an
+	///     earlier file's translation stands beside a later file's default. The value
+	///     is then the first of those levels that has one, and a plural form,
+	///     <c>key#few</c>, is there when the key has it at the first of them that has
+	///     any of its words.
 	/// </summary>
 	public abstract class WordsProviderBase : IWordsProvider {
 		//latest first
@@ -394,24 +398,25 @@ namespace PatTech.Localization.Authoring {
 
 		public bool ContainsKey(string key) => TryGetValue(key, out _);
 
-		protected bool TryFind(string key, [MaybeNullWhen(false)] out WordsKey word) {
+		//the key in each store that has it, the latest first
+		private List<WordsKey> Find(string key) {
+			List<WordsKey> words = [];
 			foreach (var store in stores) {
-				if (store.TryGetValue(key, out word)) {
-					return true;
+				if (store.TryGetValue(key, out var word)) {
+					words.Add(word);
 				}
 			}
-			word = null;
-			return false;
+			return words;
 		}
 
 		public bool TryGetValue(string key, [MaybeNullWhen(false)] out string value) {
-			if (TryFind(key, out var word)) {
-				value = Value(word);
+			if (Find(key) is { Count: > 0 } words) {
+				value = Value(words);
 				return true;
 			}
 			//a constant has no forms, as the runtime reads it, whatever its block keeps
 			int mark = key.LastIndexOf('#');
-			if (mark > 0 && key[0] != '$' && TryFind(key[..mark], out word) && Form(word, key[(mark + 1)..]) is { Length: > 0 } form) {
+			if (mark > 0 && key[0] != '$' && Find(key[..mark]) is { Count: > 0 } owners && Form(owners, key[(mark + 1)..]) is { Length: > 0 } form) {
 				value = form;
 				return true;
 			}
@@ -419,11 +424,20 @@ namespace PatTech.Localization.Authoring {
 			return false;
 		}
 
-		/// <summary>What <paramref name="word"/> reads as.</summary>
-		protected abstract string Value(WordsKey word);
+		/// <summary>What the key reads as, given as each store that has it holds it, the latest first.</summary>
+		protected abstract string Value(IReadOnlyList<WordsKey> words);
 
-		/// <summary><paramref name="word"/>'s <paramref name="form"/>, or empty when it has none.</summary>
-		protected abstract string Form(WordsKey word, string form);
+		/// <summary>The key's <paramref name="form"/>, given as in <see cref="Value"/>, or empty when it has none.</summary>
+		protected abstract string Form(IReadOnlyList<WordsKey> words, string form);
+
+		/// <summary>The default's plain value: the latest store's that has one, or empty.</summary>
+		protected static string DefaultValue(IReadOnlyList<WordsKey> words) => First(words.Select(word => word.DefaultValue));
+
+		/// <summary>The default's <paramref name="form"/>: the latest store's that has it, or empty.</summary>
+		protected static string DefaultForm(IReadOnlyList<WordsKey> words, string form) => First(words.Select(word => word.Forms.GetValueOrDefault(form, "")));
+
+		/// <summary>The first text with words, or empty: an empty text is none.</summary>
+		protected static string First(IEnumerable<string> texts) => texts.FirstOrDefault(text => text != "") ?? "";
 	}
 
 	/// <summary>The defaults' words.</summary>
@@ -433,9 +447,9 @@ namespace PatTech.Localization.Authoring {
 		public DefaultWordsProvider(IReadOnlyDictionary<string, WordsKey> keys) : this([keys]) {
 		}
 
-		protected override string Value(WordsKey word) => word.DefaultValue;
+		protected override string Value(IReadOnlyList<WordsKey> words) => DefaultValue(words);
 
-		protected override string Form(WordsKey word, string form) => word.Forms.GetValueOrDefault(form, "");
+		protected override string Form(IReadOnlyList<WordsKey> words, string form) => DefaultForm(words, form);
 	}
 
 	/// <summary>A language's words, falling back as the runtime falls back.</summary>
@@ -449,24 +463,29 @@ namespace PatTech.Localization.Authoring {
 		//the code, then each shorter one it falls back to, as the runtime flattens them
 		private readonly string[] chain = LanguageCode.TryParse(code, out var parsed) ? [.. parsed.Chain.Select(level => level.ToString())] : [code];
 
-		//the language's, else the first shorter code's, else the default's
-		protected override string Value(WordsKey word) {
+		//the language's, else the first shorter code's, else the default's; at each, the latest store's
+		protected override string Value(IReadOnlyList<WordsKey> words) {
 			foreach (string level in chain) {
-				if (word.Entries.GetValueOrDefault(level)?.Value is { Length: > 0 } value) {
+				if (First(Entries(words, level).Select(entry => entry.Value)) is { Length: > 0 } value) {
 					return value;
 				}
 			}
-			return word.DefaultValue;
+			return DefaultValue(words);
 		}
 
-		//the forms of the first level with any of the key's words
-		protected override string Form(WordsKey word, string form) {
+		//the forms of the first level with any of the key's words in any store; of those, the latest store's
+		protected override string Form(IReadOnlyList<WordsKey> words, string form) {
 			foreach (string level in chain) {
-				if (word.Entries.GetValueOrDefault(level) is { } entry && (entry.Value != "" || entry.Forms.HasWords())) {
-					return entry.Forms.GetValueOrDefault(form, "");
+				var entries = Entries(words, level);
+				if (entries.Any(entry => entry.Value != "" || entry.Forms.HasWords())) {
+					return First(entries.Select(entry => entry.Forms.GetValueOrDefault(form, "")));
 				}
 			}
-			return word.Forms.GetValueOrDefault(form, "");
+			return DefaultForm(words, form);
 		}
+
+		//the level's entry in each store that has one, the latest first
+		private static List<WordsEntry> Entries(IReadOnlyList<WordsKey> words, string level)
+			=> [.. words.Select(word => word.Entries.GetValueOrDefault(level)).OfType<WordsEntry>()];
 	}
 }
