@@ -71,13 +71,19 @@ from its constructor. `LazyWords` registers not from its constructor but when
 laziness and, more usefully, keeps out the literals that never resolve: an
 unread holder stays out of the registry until something reads it. Registering
 again is cheap and re-homes the watcher to the calling thread, so a holder read
-from a new thread is refreshed there.
+from a new thread is refreshed there; on the same thread it takes up the thread's
+synchronization context where it registered with none, as a WPF thread does that
+builds its window before `Dispatcher.Run()`. A holder registers before it looks up,
+and keeps what it found only while `Words.Known` is still the dictionary it asked,
+so a swap during its first lookup leaves it on the new words.
 
 **One proxy per key.** `LazyWords.Of(key)` hands out the one holder for a key
-that every caller shares while anything holds it — held weakly, so a key nobody
-binds any more goes, and its husk is overwritten the next time the key is asked
-for. A window with forty labels over forty keys carries forty proxies and a swap
-raises forty `PropertyChanged`, not one per visual.
+that every caller on the thread shares while anything holds it — held weakly, so
+a key nobody binds any more goes, and its husk is overwritten the next time the
+key is asked for. A window with forty labels over forty keys carries forty proxies
+and a swap raises forty `PropertyChanged`, not one per visual. Each thread has its
+own, as it has its own trigger (*One trigger per thread*), so a key two UI threads
+bind is refreshed on each, and the end of one leaves the other's switching.
 
 **Living bindings.** A rendered string follows a swap only if the markup hands
 XAML something that stays connected, so in live mode `{l:Words key}` returns a
@@ -1171,9 +1177,12 @@ The key is the thread and not the context, because WPF hands a thread a new
 context object for each dispatcher operation: by context, one window's
 bindings would listen to as many triggers as the operations that built them.
 
-Read the trigger on the thread whose bindings listen. `Instance` read on one
-thread and `Watch()` called on another are two triggers, and the first never
-pulses.
+Take the trigger from `Watch()` on the thread whose bindings listen. `Instance`
+read on one thread and `Watch()` called on another are two triggers, and the first
+never pulses; nor does one read from `Instance` that nothing registered. A trigger
+registered before its thread had a context, a WPF window built before
+`Dispatcher.Run()`, takes the context up at the thread's next `Watch()`, which each
+later `{l:Words}` makes.
 
 A binding wrapped in `{l:Words}` inside a WPF template is built once for the
 template, so every element the template makes listens to the trigger of the
@@ -1184,7 +1193,10 @@ they follow for as long as that thread lives.
 trigger of their own, the same from `Instance` as from `Watch()`, and one swap
 pulses each once, the two posted to their own contexts. A thread that
 registers later under a context whose posts go nowhere takes nothing from the
-first: the first is still pulsed, on its context.
+first: the first is still pulsed, on its context. On WPF, two threads each
+running a Dispatcher, one of them registered first before its loop ran, are each
+pulsed on their own thread by a switch from a third; and a key both bind still
+switches on the first when the second, which read it last, has ended.
 
 ## What an agent meets
 

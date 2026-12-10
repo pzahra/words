@@ -141,6 +141,54 @@ public class LiveWordsTests {
 		Assert.Same(a, LazyWords.Of("k"));
 		Assert.NotSame(a, LazyWords.Of("other"));
 		Assert.Equal("k", a.Key);
+		//each thread its own, refreshed on that thread
+		Assert.NotSame(a, Task.Run(() => LazyWords.Of("k")).Result);
+	}
+
+	//a swap that lands while a holder's first lookup is under way leaves it on the new
+	//words: it registered before it looked, and keeps nothing the replaced dictionary gave
+	[Fact]
+	public void ASwapDuringTheFirstLookup_LeavesTheHolderOnTheNewWords() {
+		using var globals = new WordsGlobals();
+		WordsBuilder builder = WordsBuilder.Create().LoadString(Ini).Live();
+		builder.Digest("en");
+		var gated = new Gated(builder.Flatten("en"));
+		Words.Known = Words.Over(gated, "en");
+		var words = new LazyWords("k");
+		Task<string> first = Task.Run(() => words.Value);
+		Assert.True(gated.Entered.Wait(TimeSpan.FromSeconds(10)));
+
+		Words.Known = builder.ToWords("de");
+		gated.Release.Set();
+		first.Wait();
+
+		Assert.Equal("Deutscher Wert", words.Value);
+	}
+
+	//words whose first read waits to be let go
+	private sealed class Gated(IWordsProvider words) : IWordsProvider {
+		private int asked;
+		public ManualResetEventSlim Entered { get; } = new();
+		public ManualResetEventSlim Release { get; } = new();
+
+		private void Wait() {
+			if (Interlocked.Exchange(ref asked, 1) == 0) {
+				Entered.Set();
+				Release.Wait(TimeSpan.FromSeconds(10));
+			}
+		}
+
+		public string this[string key] { get { Wait(); return words[key]; } }
+
+		public bool ContainsKey(string key) {
+			Wait();
+			return words.ContainsKey(key);
+		}
+
+		public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out string value) {
+			Wait();
+			return words.TryGetValue(key, out value);
+		}
 	}
 
 	[Fact]

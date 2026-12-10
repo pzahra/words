@@ -56,7 +56,9 @@ namespace PatTech.Localization {
 		/// assigned. The hold is weak, so the watcher lives exactly as long as whatever
 		/// else holds it; its <see cref="IKnowWords.Refresh"/> runs on this thread, or is
 		/// posted to the synchronization context current now when the swap comes from
-		/// another. Calling again is cheap and re-homes the watcher to the calling thread.
+		/// another. Calling again is cheap and re-homes the watcher to the calling thread, and
+		/// on the same thread takes up its synchronization context where it had none: a WPF
+		/// thread builds its window before <c>Dispatcher.Run()</c> gives it one.
 		/// Off, returns at once, so the call site needs no condition of its own.
 		/// </summary>
 		/// <param name="watcher">The holder of rendered Words to refresh.</param>
@@ -66,7 +68,8 @@ namespace PatTech.Localization {
 				return;
 			}
 			int here = Environment.CurrentManagedThreadId;
-			if (watchers.TryGetValue(watcher, out var registered) && registered.ThreadId == here) {
+			if (watchers.TryGetValue(watcher, out var registered) && registered.ThreadId == here
+				&& (registered.Context is not null || SynchronizationContext.Current is null)) {
 				return;
 			}
 			lock (watchLock) {

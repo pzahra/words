@@ -811,28 +811,29 @@ namespace PatTech.Localization {
 		/// </summary>
 		public static readonly LazyWords Empty = string.Empty;
 
-		//one proxy per key for the bindings that share it; weak, so a key nobody binds
-		//any more goes, and its husk is overwritten the next time the key is asked for
-		private static readonly Dictionary<string, WeakReference<LazyWords>> shared = new();
+		//one proxy per key for the bindings of a thread that share it, each thread its own as
+		//each has its own TriggerWords, so no thread's end silences another's; weak, so a key
+		//nobody binds any more goes, and its husk is overwritten the next time it is asked for
+		[ThreadStatic]
+		private static Dictionary<string, WeakReference<LazyWords>>? shared;
 
 		/// <summary>
-		/// The one <see cref="LazyWords"/> for <paramref name="key"/> that every caller
-		/// shares while anything holds it — what a live <c>{l:Words}</c> binds to, so a
-		/// window with forty labels over forty keys carries forty proxies, not one per
-		/// visual.
+		/// The one <see cref="LazyWords"/> for <paramref name="key"/> that every caller on
+		/// this thread shares while anything holds it — what a live <c>{l:Words}</c> binds
+		/// to, so a window with forty labels over forty keys carries forty proxies, not one
+		/// per visual. Each thread has its own, refreshed on that thread.
 		/// </summary>
 		/// <param name="key">The key to share a holder for.</param>
 		/// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
 		public static LazyWords Of([WordsKey] string key) {
 			ArgumentNullException.ThrowIfNull(key);
-			lock (shared) {
-				if (shared.TryGetValue(key, out var weak) && weak.TryGetTarget(out var proxy)) {
-					return proxy;
-				}
-				proxy = new LazyWords(key);
-				shared[key] = new WeakReference<LazyWords>(proxy);
+			shared ??= new();
+			if (shared.TryGetValue(key, out var weak) && weak.TryGetTarget(out var proxy)) {
 				return proxy;
 			}
+			proxy = new LazyWords(key);
+			shared[key] = new WeakReference<LazyWords>(proxy);
+			return proxy;
 		}
 
 		private string _Key;
@@ -870,11 +871,20 @@ namespace PatTech.Localization {
 				if (literal) {
 					return _Value!;
 				}
-				_Value ??= Words.Known[Key];
 				//registration is at resolution, not construction: a literal never gets
-				//here, and an unread holder stays out of the registry until it is read
+				//here, and an unread holder stays out of the registry until it is read.
+				//Before the lookup, so a swap during it refreshes this holder, and what the
+				//dictionary it replaced gave is not kept
 				Words.Watch(this);
-				return _Value;
+				if (_Value is { } cached) {
+					return cached;
+				}
+				IWords known = Words.Known;
+				string value = known[Key];
+				if (ReferenceEquals(known, Words.Known)) {
+					_Value = value;
+				}
+				return value;
 			}
 			set {
 				_Value = value;

@@ -94,6 +94,93 @@ public class LiveWpfTests {
 		Assert.Equal("Deutscher Wert", block.Text);
 	});
 
+	/// <summary>A UI thread of its own: an STA running its Dispatcher's loop, as a second window's thread does.</summary>
+	private sealed class UiThread {
+		private readonly Thread thread;
+
+		/// <param name="beforeRun">What the thread builds before its loop starts, as a window shown before <c>Dispatcher.Run()</c> is.</param>
+		public UiThread(Action? beforeRun = null) {
+			var started = new TaskCompletionSource<System.Windows.Threading.Dispatcher>();
+			thread = new Thread(() => {
+				beforeRun?.Invoke();
+				started.SetResult(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+				System.Windows.Threading.Dispatcher.Run();
+			}) { IsBackground = true };
+			thread.SetApartmentState(ApartmentState.STA);
+			thread.Start();
+			Dispatcher = started.Task.Result;
+		}
+
+		public System.Windows.Threading.Dispatcher Dispatcher { get; }
+
+		public int ThreadId => thread.ManagedThreadId;
+
+		//below the priority a posted refresh runs at, so what was posted before has run
+		public T Invoke<T>(Func<T> read) => Dispatcher.Invoke(read, System.Windows.Threading.DispatcherPriority.Background);
+
+		public void Stop() {
+			if (thread.IsAlive) {
+				Dispatcher.InvokeShutdown();
+				thread.Join();
+			}
+		}
+	}
+
+	//a trigger first registered before its thread's loop runs, when the thread has no
+	//context to post to, takes the loop's up when it registers again from inside it, as
+	//each later {l:Words} on the thread does; a switch from a third thread then pulses each
+	//thread's trigger on its own thread
+	[Fact]
+	public void Live_ASwitchFromAnotherThread_PulsesEachDispatchersTriggerOnItsOwnThread() {
+		using var globals = new WordsGlobals();
+		WordsBuilder.Create().LoadString(Ini).Live().Digest("en");
+		TriggerWords? early = null;
+		var a = new UiThread(() => early = TriggerWords.Watch());
+		var b = new UiThread();
+		try {
+			TriggerWords triggerA = a.Invoke(TriggerWords.Watch);
+			TriggerWords triggerB = b.Invoke(TriggerWords.Watch);
+			Assert.Same(early, triggerA);
+			int pulsedA = 0, pulsedB = 0;
+			triggerA.PropertyChanged += (_, _) => pulsedA = Environment.CurrentManagedThreadId;
+			triggerB.PropertyChanged += (_, _) => pulsedB = Environment.CurrentManagedThreadId;
+
+			Words.SwitchLanguage("de");
+
+			Assert.Equal(a.ThreadId, a.Invoke(() => pulsedA));
+			Assert.Equal(b.ThreadId, b.Invoke(() => pulsedB));
+		}
+		finally {
+			a.Stop();
+			b.Stop();
+		}
+	}
+
+	//two Dispatchers bind one key, the second reading it last; that one's end leaves the
+	//first's words switching, since each thread has its own holder for the key
+	[Fact]
+	public void Live_AKeyBoundOnTwoDispatchers_StillSwitchesOnOneWhenTheOtherEnds() {
+		using var globals = new WordsGlobals();
+		WordsBuilder.Create().LoadString(Ini).Live().Digest("en");
+		var a = new UiThread();
+		var b = new UiThread();
+		try {
+			TextBlock blockA = a.Invoke(() => Parse("Text=\"{l:Words k}\""));
+			TextBlock blockB = b.Invoke(() => Parse("Text=\"{l:Words k}\""));
+			Assert.Equal("English value", b.Invoke(() => blockB.Text));
+			b.Stop();
+
+			Words.SwitchLanguage("de");
+
+			Assert.Equal("Deutscher Wert", a.Invoke(() => blockA.Text));
+			GC.KeepAlive(blockB);
+		}
+		finally {
+			a.Stop();
+			b.Stop();
+		}
+	}
+
 	[Fact]
 	public void Live_ASetterFollowsToo() => RunSta(() => {
 		using var globals = new WordsGlobals();
