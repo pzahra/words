@@ -1287,7 +1287,7 @@ base and its protected members, `ImageQuery`, `ResourceReference`, `SafePath`,
 only the tooling used, or nothing did, is not part of that.
 
 **Friends.** Core names the tooling (`PatTech.Localization.Authoring`, `Wordsmith`,
-`words`) and the suites that test it (`Localization-Tests`, `WordsEdit.Tests`,
+`words`) and the suites that test it (`Localization-Tests`,
 `LocalizationAnalyzer.Test`). The WPF and Avalonia packages name their own suites.
 `FriendsTests` holds Core's list and WPF's to exactly these, so a UI package named as
 Core's friend fails a test.
@@ -1300,8 +1300,9 @@ Core's friend fails a test.
   `WordsParser.IsKeyName` stays: it is how anything asks whether a name is a key's.
 - The providers behind a dictionary, `DictionaryWordsProvider` and
   `ReadOnlyWordsProvider`, and `CulturedWords`, which holds one: an app reaches its words
-  through `IWords` and builds them with `WordsBuilder`, whose `ToWords(languageCode,
-  formatting)` is what `CulturedWords` was constructed by hand for.
+  through `IWords` and builds them with `WordsBuilder.ToWords(languageCode, formatting)`,
+  or over an `IWordsProvider` of its own with `Words.Over(provider, languageCode,
+  formatting)`, which reads the code as `ToWords` does.
 - `LanguageCode`.
 - The general helpers that sat on every `Enum` and sequence a consumer has:
   `Extensions.GetEnumMemberAttribute`, the three `GetEnumMemberInfo`, `TryGetGroup`, the

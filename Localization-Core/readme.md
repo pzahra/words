@@ -6,6 +6,8 @@ Write your strings in a `words.ini`, load them at startup, and ask for them by
 key. Words handles the languages, the fallbacks, the parameters, and the
 references, so your code never has to know what "hello" is in `en-GB`.
 
+Upgrading? Each release's notes end with what to change, under *Upgrading*.
+
 ## Make Words
 
 Place a `words.ini` in the project assets or resources. It can be loaded from a
@@ -118,6 +120,9 @@ the menu in one call — the samples' language dropdown is the pattern, switchin
 live as below. (`ToWords` is the same build without the install, for a
 dictionary that is not the process-wide one; `.Debug()` before either brands
 values that fell back to another language, to spot missing translations.)
+Words kept somewhere else, a database say, are an `IWordsProvider` of your own:
+`Words.Over(provider, "en")` is the dictionary over them, to read from or to
+assign to `Words.Known`.
 
 The keyless `value=!en` up top says which language your defaults are written
 in. English falling back to English defaults isn't a missing translation, so

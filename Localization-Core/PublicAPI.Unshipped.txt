@@ -1,5 +1,6 @@
 #nullable enable
 PatTech.Localization.WordsBuilder.ToWords(string! languageCode, System.Globalization.CultureInfo? formatting) -> PatTech.Localization.IWords!
+static PatTech.Localization.Words.Over(PatTech.Localization.IWordsProvider! provider, string! languageCode, System.Globalization.CultureInfo? formatting = null) -> PatTech.Localization.IWords!
 *REMOVED*PatTech.Localization.CulturedWords
 *REMOVED*PatTech.Localization.CulturedWords.ContainsKey(string! key) -> bool
 *REMOVED*PatTech.Localization.CulturedWords.CulturedWords(PatTech.Localization.IWordsProvider! provider, System.Globalization.CultureInfo! setCulture, System.Globalization.CultureInfo? setUICulture = null) -> void

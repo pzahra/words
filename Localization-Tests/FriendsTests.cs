@@ -16,7 +16,7 @@ public class FriendsTests {
 	[Fact]
 	public void Core_NamesTheToolingAndTheSuites_AndNoUiPackage()
 		=> Assert.Equal(
-			["Localization-Tests", "LocalizationAnalyzer.Test", "PatTech.Localization.Authoring", "WordsEdit.Tests", "Wordsmith", "words"],
+			["Localization-Tests", "LocalizationAnalyzer.Test", "PatTech.Localization.Authoring", "Wordsmith", "words"],
 			FriendsOf(typeof(Words).Assembly));
 
 	[Fact]

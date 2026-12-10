@@ -136,6 +136,25 @@ namespace PatTech.Localization {
 		/// </summary>
 		public static CultureInfo SystemCulture { get; } = CultureInfo.CurrentCulture;
 		/// <summary>
+		/// The dictionary over an <see cref="IWordsProvider"/> of your own: words kept in a
+		/// database, say, read as <see cref="WordsBuilder.ToWords(string, CultureInfo?)"/>
+		/// reads a loaded file's. Lookups render references and plural forms in
+		/// <paramref name="languageCode"/>, and a missing key comes back as <c>#key#</c>.
+		/// Assign it to <see cref="Known"/> to install it.
+		/// </summary>
+		/// <param name="provider">The words, already in the language: what a lookup reads.</param>
+		/// <param name="languageCode">
+		/// The language the words are in, which picks the plural forms and is the UI culture:
+		/// <c>en</c>, <c>ceb</c>, <c>zh-Hans-CN</c>; <c>""</c> for the invariant culture.
+		/// </param>
+		/// <param name="formatting">The culture to format numbers and dates with; <see langword="null"/> is the language's own.</param>
+		/// <exception cref="ArgumentNullException"><paramref name="provider"/> or <paramref name="languageCode"/> is <see langword="null"/>.</exception>
+		/// <exception cref="ArgumentException"><paramref name="languageCode"/> does not start with a language code.</exception>
+		public static IWords Over(IWordsProvider provider, string languageCode, CultureInfo? formatting = null) {
+			ArgumentNullException.ThrowIfNull(provider);
+			return CulturedWords.Of(provider, languageCode, formatting, DescribeRegistry.BuiltIn);
+		}
+		/// <summary>
 		/// Receives warnings about missing keys, unknown constants, circular references
 		/// and absent format fields. Defaults to a logger that discards everything;
 		/// assign your own to hear about your typos. Assign once at startup; it is never
@@ -686,6 +705,7 @@ namespace PatTech.Localization {
 			=> Known.Format(provider, key, args);
 
 		/// <inheritdoc cref="FormatKnownByName(IFormatProvider?, string, object?, object?[])"/>
+		[return: Localized]
 		public static string FormatKnownByName([WordsKey] string key, object? value, params object?[] args)
 			=> Known.FormatByName(null, key, value, args);
 		/// <summary>
@@ -696,6 +716,7 @@ namespace PatTech.Localization {
 		/// <param name="key">The key of the format template.</param>
 		/// <param name="value">The object whose members are read by name.</param>
 		/// <param name="args">Additional positional arguments.</param>
+		[return: Localized]
 		public static string FormatKnownByName(IFormatProvider? provider, [WordsKey] string key, object? value, params object?[] args)
 			=> Known.FormatByName(provider, key, value, args);
 
@@ -900,12 +921,14 @@ namespace PatTech.Localization {
 		/// Resolves and returns <see cref="Value"/>, triggering the lookup if it
 		/// has not happened yet.
 		/// </summary>
+		[return: Localized]
 		public static implicit operator string(LazyWords words)
 			=> words.Value;
 
 		/// <summary>
 		/// Resolves and returns <see cref="Value"/>.
 		/// </summary>
+		[return: Localized]
 		public override string ToString() => Value;
 	}
 }

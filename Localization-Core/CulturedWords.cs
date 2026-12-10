@@ -77,5 +77,41 @@ namespace PatTech.Localization {
 		}
 		/// <inheritdoc/>
 		public bool ContainsKey(string key) => Provider.ContainsKey(key);
+
+		//the dictionary over words already in languageCode: the code picks the plural forms,
+		//since the culture may be the invariant one for a language .NET does not know
+		internal static CulturedWords Of(IWordsProvider words, string languageCode, CultureInfo? formatting, DescribeRegistry describe) {
+			ArgumentNullException.ThrowIfNull(languageCode);
+			string language;
+			if (languageCode is "") {
+				language = "";
+			}
+			else if (LanguageCode.TryRead(languageCode, out var code)) {
+				language = code.ToString();
+			}
+			else {
+				throw new ArgumentException($"'{languageCode}' is no language code: language(-Script)?(-REGION)?, as en, ceb, es-419, zh-Hans-CN", nameof(languageCode));
+			}
+			var uiCulture = CultureOf(languageCode, language);
+			return new CulturedWords(words, formatting ?? uiCulture, uiCulture) { Language = language, DescribeRegistry = describe };
+		}
+
+		//the culture a name names, where .NET knows it (ca-ES-valencia keeps its variant),
+		//else the one of the code it starts with: en_US is en-US's, and sr_Latn_RS, which
+		//.NET refuses, sr-Latn-RS's. A language .NET knows neither way is the invariant culture's
+		private static CultureInfo CultureOf(string name, string code) {
+			foreach (string candidate in (string[])[name, code]) {
+				try {
+					var culture = CultureInfo.CreateSpecificCulture(candidate);
+					if (candidate == "" || !culture.Equals(CultureInfo.InvariantCulture)) {
+						return culture;
+					}
+				}
+				catch (CultureNotFoundException) {
+					//the name is no culture's: the code's may be
+				}
+			}
+			return CultureInfo.InvariantCulture;
+		}
 	}
 }

@@ -142,6 +142,20 @@ public class WordsBuilderTests {
 	}
 
 	[Fact]
+	public void Over_AProviderOfOnesOwn_IsADictionaryInTheLanguage() {
+		var builder = WordsBuilder.Create().Load(new StringReader(Ini));
+		IWordsProvider provider = builder.Flatten("en");
+		IWords words = Words.Over(provider, "en_GB");
+		IWords built = builder.ToWords("en_GB");
+
+		Assert.Equal("English value", words["k"]);
+		Assert.Equal("#missing#", words["missing"]);
+		Assert.Equal(built.Language, words.Language);   // the code read as ToWords reads it
+		Assert.Equal(CultureInfo.CreateSpecificCulture("en-GB"), words.UICulture);
+		Assert.Throws<ArgumentException>(() => Words.Over(provider, "12"));
+	}
+
+	[Fact]
 	public void UseSystemNumbers_IsOffByDefault_AndSwitchesBackOff() {
 		var originalKnown = Words.Known;
 		var originalCulture = CultureInfo.CurrentCulture;

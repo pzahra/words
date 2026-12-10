@@ -154,6 +154,7 @@ namespace PatTech.Utils {
 		/// <param name="values">What to describe.</param>
 		/// <param name="format">The slots to read, by their letters: <c>G</c> when none.</param>
 		/// <param name="words">The words to look the keys up in: <see cref="Words.Known"/> when none.</param>
+		[return: Localized]
 		public static IReadOnlyList<string> Describe(
 				this IEnumerable<IDescribable> values,
 				string? format = null,
