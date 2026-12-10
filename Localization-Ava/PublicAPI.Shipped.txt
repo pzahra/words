@@ -1,6 +1,4 @@
 #nullable enable
-const PatTech.Localization.Avalonia.MarkdownParser.DefaultBaseFontSize = 13 -> float
-override PatTech.Localization.Avalonia.Hyperlink.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
 override PatTech.Localization.Avalonia.ImageOptions.Equals(object? obj) -> bool
 override PatTech.Localization.Avalonia.ImageOptions.GetHashCode() -> int
 override PatTech.Localization.Avalonia.ImageOptions.ToString() -> string!
@@ -13,27 +11,18 @@ override PatTech.Localization.Avalonia.MarkdownParser.Run(string! text) -> Avalo
 override PatTech.Localization.Avalonia.MarkdownParser.Span(System.Collections.Generic.IEnumerable<Avalonia.Controls.Documents.Inline!>! inlines) -> Avalonia.Controls.Documents.Inline!
 override PatTech.Localization.Avalonia.MarkdownParser.Subscript(ref Avalonia.Controls.Documents.Inline! content) -> void
 override PatTech.Localization.Avalonia.MarkdownParser.Superscript(ref Avalonia.Controls.Documents.Inline! content) -> void
-override PatTech.Localization.Avalonia.ResourceImage.OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs! e) -> void
-override PatTech.Localization.Avalonia.ResourceImage.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
 override PatTech.Localization.Avalonia.WordsExtension.ProvideValue(System.IServiceProvider! serviceProvider) -> object!
-override PatTech.Localization.Avalonia.WordsInline.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
 PatTech.Localization.Avalonia.ArrayMultiConverter
 PatTech.Localization.Avalonia.ArrayMultiConverter.ArrayMultiConverter() -> void
 PatTech.Localization.Avalonia.ArrayMultiConverter.Convert(System.Collections.Generic.IList<object?>! values, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
 PatTech.Localization.Avalonia.AssetsImageResolver
 PatTech.Localization.Avalonia.AssetsImageResolver.AssetsImageResolver() -> void
 PatTech.Localization.Avalonia.AssetsImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
-PatTech.Localization.Avalonia.AvaresImageResolver
-PatTech.Localization.Avalonia.AvaresImageResolver.AvaresImageResolver() -> void
-PatTech.Localization.Avalonia.AvaresImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
 PatTech.Localization.Avalonia.BrushOption
 PatTech.Localization.Avalonia.BrushOption.ApplyTo(Avalonia.Controls.Control! control, Avalonia.StyledProperty<Avalonia.Media.IBrush?>! property) -> void
 PatTech.Localization.Avalonia.BrushOption.Brush.get -> Avalonia.Media.IBrush?
 PatTech.Localization.Avalonia.BrushOption.IsDynamic.get -> bool
 PatTech.Localization.Avalonia.BrushOption.ResourceKey.get -> string?
-PatTech.Localization.Avalonia.DynResImageResolver
-PatTech.Localization.Avalonia.DynResImageResolver.DynResImageResolver() -> void
-PatTech.Localization.Avalonia.DynResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
 PatTech.Localization.Avalonia.EnumDescriptionConverter
 PatTech.Localization.Avalonia.EnumDescriptionConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
 PatTech.Localization.Avalonia.EnumDescriptionConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
@@ -61,23 +50,23 @@ PatTech.Localization.Avalonia.Hyperlink.Uri.set -> void
 PatTech.Localization.Avalonia.IImageSchemeResolver
 PatTech.Localization.Avalonia.IImageSchemeResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
 PatTech.Localization.Avalonia.ImageOptions
+PatTech.Localization.Avalonia.ImageOptions.<Clone>$() -> PatTech.Localization.Avalonia.ImageOptions!
 PatTech.Localization.Avalonia.ImageOptions.AltText.get -> string?
 PatTech.Localization.Avalonia.ImageOptions.AltText.init -> void
 PatTech.Localization.Avalonia.ImageOptions.Background.get -> PatTech.Localization.Avalonia.BrushOption?
 PatTech.Localization.Avalonia.ImageOptions.Background.init -> void
 PatTech.Localization.Avalonia.ImageOptions.BaseFontSize.get -> double
 PatTech.Localization.Avalonia.ImageOptions.BaseFontSize.init -> void
+PatTech.Localization.Avalonia.ImageOptions.Equals(PatTech.Localization.Avalonia.ImageOptions? other) -> bool
 PatTech.Localization.Avalonia.ImageOptions.Foreground.get -> PatTech.Localization.Avalonia.BrushOption?
 PatTech.Localization.Avalonia.ImageOptions.Foreground.init -> void
 PatTech.Localization.Avalonia.ImageOptions.Height.get -> double?
 PatTech.Localization.Avalonia.ImageOptions.Height.init -> void
 PatTech.Localization.Avalonia.ImageOptions.ImageOptions() -> void
-PatTech.Localization.Avalonia.ImageOptions.ImageOptions(PatTech.Localization.Avalonia.ImageOptions! original) -> void
 PatTech.Localization.Avalonia.ImageOptions.Query.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 PatTech.Localization.Avalonia.ImageOptions.Query.init -> void
 PatTech.Localization.Avalonia.ImageOptions.Width.get -> double?
 PatTech.Localization.Avalonia.ImageOptions.Width.init -> void
-PatTech.Localization.Avalonia.IMarkdownParser
 PatTech.Localization.Avalonia.Markdown
 PatTech.Localization.Avalonia.MarkdownConverter
 PatTech.Localization.Avalonia.MarkdownConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
@@ -89,17 +78,10 @@ PatTech.Localization.Avalonia.MarkdownParser.MarkdownParser(float baseFontSize =
 PatTech.Localization.Avalonia.NavigateEventArgs
 PatTech.Localization.Avalonia.NavigateEventArgs.NavigateEventArgs(Avalonia.Interactivity.RoutedEvent? routedEvent, object? source, System.Uri! uri) -> void
 PatTech.Localization.Avalonia.NavigateEventArgs.Uri.get -> System.Uri!
-PatTech.Localization.Avalonia.ResourceImage
-PatTech.Localization.Avalonia.ResourceImage.ResourceImage(string! key, PatTech.Localization.Avalonia.ImageOptions! options, bool isDynamic) -> void
-PatTech.Localization.Avalonia.ResourceImage.ResourceValue.get -> object?
-PatTech.Localization.Avalonia.ResourceImage.ResourceValue.set -> void
 PatTech.Localization.Avalonia.ResourceVisualConverter
 PatTech.Localization.Avalonia.ResourceVisualConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
 PatTech.Localization.Avalonia.ResourceVisualConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
 PatTech.Localization.Avalonia.ResourceVisualConverter.ResourceVisualConverter() -> void
-PatTech.Localization.Avalonia.StaticResImageResolver
-PatTech.Localization.Avalonia.StaticResImageResolver.Resolve(System.Uri! source, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control?
-PatTech.Localization.Avalonia.StaticResImageResolver.StaticResImageResolver() -> void
 PatTech.Localization.Avalonia.WordsConverter
 PatTech.Localization.Avalonia.WordsConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
 PatTech.Localization.Avalonia.WordsConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
@@ -125,13 +107,10 @@ static PatTech.Localization.Avalonia.Hyperlink.RegisterGlobalNavigateHandler(Sys
 static PatTech.Localization.Avalonia.Hyperlink.SetEnableHyperlinks(Avalonia.Controls.TextBlock! tb, bool value) -> void
 static PatTech.Localization.Avalonia.ImageOptions.operator !=(PatTech.Localization.Avalonia.ImageOptions? left, PatTech.Localization.Avalonia.ImageOptions? right) -> bool
 static PatTech.Localization.Avalonia.ImageOptions.operator ==(PatTech.Localization.Avalonia.ImageOptions? left, PatTech.Localization.Avalonia.ImageOptions? right) -> bool
-static PatTech.Localization.Avalonia.ImageOptions.Parse(ref System.Uri! source) -> PatTech.Localization.Avalonia.ImageOptions!
-static PatTech.Localization.Avalonia.ImageOptions.Parse(string? query) -> PatTech.Localization.Avalonia.ImageOptions!
 static PatTech.Localization.Avalonia.Markdown.GetText(Avalonia.Controls.TextBlock! element) -> string?
 static PatTech.Localization.Avalonia.Markdown.SetText(Avalonia.Controls.TextBlock! element, string? value) -> void
 static PatTech.Localization.Avalonia.MarkdownParser.Default.get -> PatTech.Localization.Avalonia.MarkdownParser!
 static PatTech.Localization.Avalonia.MarkdownParser.Default.set -> void
-static PatTech.Localization.Avalonia.ResourceVisualConverter.ToVisual(object! value, PatTech.Localization.Avalonia.ImageOptions! options) -> Avalonia.Controls.Control!
 static PatTech.Localization.Avalonia.WordsConverter.Format(PatTech.Localization.IWords! words, object? value, string! key, System.Globalization.CultureInfo! culture) -> string?
 static PatTech.Localization.Avalonia.WordsExtensions.LoadResource(this PatTech.Localization.WordsBuilder! wb, string! avaResUri) -> PatTech.Localization.WordsBuilder!
 static readonly PatTech.Localization.Avalonia.Hyperlink.EnableHyperlinksProperty -> Avalonia.AttachedProperty<bool>!
@@ -139,10 +118,5 @@ static readonly PatTech.Localization.Avalonia.Hyperlink.NavigateEvent -> Avaloni
 static readonly PatTech.Localization.Avalonia.Hyperlink.ToolTipProperty -> Avalonia.StyledProperty<object?>!
 static readonly PatTech.Localization.Avalonia.Hyperlink.UriProperty -> Avalonia.StyledProperty<System.Uri?>!
 static readonly PatTech.Localization.Avalonia.Markdown.TextProperty -> Avalonia.AttachedProperty<string?>!
-static readonly PatTech.Localization.Avalonia.ResourceImage.ResourceValueProperty -> Avalonia.StyledProperty<object?>!
 static readonly PatTech.Localization.Avalonia.WordsInline.KeyProperty -> Avalonia.StyledProperty<string?>!
 static readonly PatTech.Localization.Avalonia.WordsInline.ParamsProperty -> Avalonia.StyledProperty<object?>!
-virtual PatTech.Localization.Avalonia.ImageOptions.<Clone>$() -> PatTech.Localization.Avalonia.ImageOptions!
-virtual PatTech.Localization.Avalonia.ImageOptions.EqualityContract.get -> System.Type!
-virtual PatTech.Localization.Avalonia.ImageOptions.Equals(PatTech.Localization.Avalonia.ImageOptions? other) -> bool
-virtual PatTech.Localization.Avalonia.ImageOptions.PrintMembers(System.Text.StringBuilder! builder) -> bool

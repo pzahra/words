@@ -24,11 +24,6 @@ override PatTech.Localization.ConsoleMarkdownParser.Run(string! text) -> string!
 override PatTech.Localization.ConsoleMarkdownParser.Span(System.Collections.Generic.IEnumerable<string!>! inlines) -> string!
 override PatTech.Localization.ConsoleMarkdownParser.Subscript(ref string! content) -> void
 override PatTech.Localization.ConsoleMarkdownParser.Superscript(ref string! content) -> void
-override PatTech.Localization.FieldKey.Equals(object? obj) -> bool
-override PatTech.Localization.FieldKey.GetHashCode() -> int
-override PatTech.Localization.LanguageCode.Equals(object? obj) -> bool
-override PatTech.Localization.LanguageCode.GetHashCode() -> int
-override PatTech.Localization.LanguageCode.ToString() -> string!
 override PatTech.Localization.LazyWords.ToString() -> string!
 override PatTech.Localization.ResourceReference.GetHashCode() -> int
 override PatTech.Localization.WordsPiece.Constant.<Clone>$() -> PatTech.Localization.WordsPiece.Constant!
@@ -66,20 +61,6 @@ override sealed PatTech.Localization.WordsPiece.Selector.Equals(PatTech.Localiza
 override sealed PatTech.Localization.WordsPiece.Text.Equals(PatTech.Localization.WordsPiece? other) -> bool
 PatTech.Localization.ConsoleMarkdownParser
 PatTech.Localization.ConsoleMarkdownParser.ConsoleMarkdownParser(bool useAnsi = true, PatTech.Localization.ITakeException? logger = null) -> void
-PatTech.Localization.CulturedWords
-PatTech.Localization.CulturedWords.ContainsKey(string! key) -> bool
-PatTech.Localization.CulturedWords.CulturedWords(PatTech.Localization.IWordsProvider! provider, System.Globalization.CultureInfo! setCulture, System.Globalization.CultureInfo? setUICulture = null) -> void
-PatTech.Localization.CulturedWords.DescribeRegistry.get -> PatTech.Localization.DescribeRegistry!
-PatTech.Localization.CulturedWords.DescribeRegistry.init -> void
-PatTech.Localization.CulturedWords.GetValue(string! key) -> string!
-PatTech.Localization.CulturedWords.Language.get -> string!
-PatTech.Localization.CulturedWords.Language.init -> void
-PatTech.Localization.CulturedWords.Provider.get -> PatTech.Localization.IWordsProvider!
-PatTech.Localization.CulturedWords.SetCulture() -> void
-PatTech.Localization.CulturedWords.this[string! key, decimal count].get -> string!
-PatTech.Localization.CulturedWords.this[string! key].get -> string!
-PatTech.Localization.CulturedWords.TryGetValue(string! key, out string! value) -> bool
-PatTech.Localization.CulturedWords.UICulture.get -> System.Globalization.CultureInfo!
 PatTech.Localization.Describable
 PatTech.Localization.DescribeRegistry
 PatTech.Localization.DescribeSlot
@@ -90,10 +71,6 @@ PatTech.Localization.DescribeSlot.Number = 68 -> PatTech.Localization.DescribeSl
 PatTech.Localization.DescribeSlot.Subtitle = 83 -> PatTech.Localization.DescribeSlot
 PatTech.Localization.DescribeSlot.Symbol = 115 -> PatTech.Localization.DescribeSlot
 PatTech.Localization.DescribeSlot.Tooltip = 84 -> PatTech.Localization.DescribeSlot
-PatTech.Localization.DictionaryWordsProvider
-PatTech.Localization.DictionaryWordsProvider.Clone() -> PatTech.Localization.DictionaryWordsProvider!
-PatTech.Localization.DictionaryWordsProvider.CopyFrom(PatTech.Localization.DictionaryWordsProvider! other) -> void
-PatTech.Localization.DictionaryWordsProvider.DictionaryWordsProvider() -> void
 PatTech.Localization.EchoWords
 PatTech.Localization.EchoWords.ContainsKey(string! key) -> bool
 PatTech.Localization.EchoWords.EchoWords() -> void
@@ -102,11 +79,6 @@ PatTech.Localization.EchoWords.Provider.get -> PatTech.Localization.IWordsProvid
 PatTech.Localization.EchoWords.SetCulture() -> void
 PatTech.Localization.EchoWords.this[string! key].get -> string!
 PatTech.Localization.EchoWords.TryGetValue(string! key, out string! value) -> bool
-PatTech.Localization.FieldKey
-PatTech.Localization.FieldKey.Deconstruct(out string! blockKey, out string! fieldType, out string! languageCode) -> void
-PatTech.Localization.FieldKey.Equals(in PatTech.Localization.FieldKey other) -> bool
-PatTech.Localization.FieldKey.FieldKey() -> void
-PatTech.Localization.FieldKey.FieldKey(string! blockKey, string! fieldType, string! languageCode) -> void
 PatTech.Localization.IDescribable
 PatTech.Localization.IDescribable.Key.get -> string?
 PatTech.Localization.IDescribable.Name.get -> string!
@@ -144,26 +116,10 @@ PatTech.Localization.IWords.this[string! key, decimal count].get -> string!
 PatTech.Localization.IWords.this[string! key].get -> string!
 PatTech.Localization.IWords.TryGetValue(string! key, out string! value) -> bool
 PatTech.Localization.IWords.UICulture.get -> System.Globalization.CultureInfo!
-PatTech.Localization.IWordsParserConsumer
-PatTech.Localization.IWordsParserConsumer.VisitBadLanguage(string! blockKey, string! name) -> void
-PatTech.Localization.IWordsParserConsumer.VisitBlock(string! baseKey, string! key) -> void
-PatTech.Localization.IWordsParserConsumer.VisitComment(string! text) -> void
-PatTech.Localization.IWordsParserConsumer.VisitFieldContinuation(PatTech.Localization.FieldKey key, string! value) -> void
-PatTech.Localization.IWordsParserConsumer.VisitFieldDeclaration(PatTech.Localization.FieldKey key, string! text) -> void
-PatTech.Localization.IWordsParserConsumer.VisitLine(int number) -> void
 PatTech.Localization.IWordsProvider
 PatTech.Localization.IWordsProvider.ContainsKey(string! key) -> bool
 PatTech.Localization.IWordsProvider.this[string! key].get -> string!
 PatTech.Localization.IWordsProvider.TryGetValue(string! key, out string! value) -> bool
-PatTech.Localization.LanguageCode
-PatTech.Localization.LanguageCode.Chain.get -> System.Collections.Generic.IEnumerable<PatTech.Localization.LanguageCode>!
-PatTech.Localization.LanguageCode.Equals(PatTech.Localization.LanguageCode other) -> bool
-PatTech.Localization.LanguageCode.IsCode.get -> bool
-PatTech.Localization.LanguageCode.Language.get -> string!
-PatTech.Localization.LanguageCode.LanguageCode() -> void
-PatTech.Localization.LanguageCode.Region.get -> string!
-PatTech.Localization.LanguageCode.Script.get -> string!
-PatTech.Localization.LanguageCode.StartsWith(PatTech.Localization.LanguageCode prefix) -> bool
 PatTech.Localization.LazyWords
 PatTech.Localization.LazyWords.Key.get -> string!
 PatTech.Localization.LazyWords.Key.set -> void
@@ -183,11 +139,6 @@ PatTech.Localization.MarkdownParser<TInline>.MarkdownParser(PatTech.Localization
 PatTech.Localization.MarkdownParser<TInline>.ToInline(string! markdown, PatTech.Localization.MarkdownElementType disallowedElements = PatTech.Localization.MarkdownElementType.None) -> TInline
 PatTech.Localization.MarkdownParser<TInline>.ToInlines(string! markdown, PatTech.Localization.MarkdownElementType disallowedElements = PatTech.Localization.MarkdownElementType.None) -> System.Collections.Generic.IReadOnlyList<TInline>!
 PatTech.Localization.PluralRules
-PatTech.Localization.ReadOnlyWordsProvider
-PatTech.Localization.ReadOnlyWordsProvider.ContainsKey(string! key) -> bool
-PatTech.Localization.ReadOnlyWordsProvider.ReadOnlyWordsProvider(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! backing) -> void
-PatTech.Localization.ReadOnlyWordsProvider.this[string! key].get -> string!
-PatTech.Localization.ReadOnlyWordsProvider.TryGetValue(string! key, out string! value) -> bool
 PatTech.Localization.ResourceReference
 PatTech.Localization.ResourceReference.Deconstruct(out string! Key, out bool IsDynamic) -> void
 PatTech.Localization.ResourceReference.Equals(PatTech.Localization.ResourceReference other) -> bool
@@ -225,20 +176,9 @@ PatTech.Localization.WordsBuilder.LoadResource(string! path, System.Reflection.A
 PatTech.Localization.WordsBuilder.LoadString(string! wordsScript) -> PatTech.Localization.WordsBuilder!
 PatTech.Localization.WordsBuilder.ToWords(string! languageCode) -> PatTech.Localization.IWords!
 PatTech.Localization.WordsBuilder.ToWords(string! languageCode, out System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! languages) -> PatTech.Localization.IWords!
+PatTech.Localization.WordsBuilder.ToWords(string! languageCode, System.Globalization.CultureInfo? formatting) -> PatTech.Localization.IWords!
 PatTech.Localization.WordsBuilder.UseSystemNumbers(bool useSystemNumbers = true) -> PatTech.Localization.WordsBuilder!
 PatTech.Localization.WordsParser
-PatTech.Localization.WordsParser.LanguageSuffixes.get -> bool
-PatTech.Localization.WordsParser.LanguageSuffixes.init -> void
-PatTech.Localization.WordsParser.Load(System.IO.TextReader! reader) -> PatTech.Localization.WordsParser!
-PatTech.Localization.WordsParser.WordsParser(PatTech.Localization.IWordsParserConsumer! consumer) -> void
-PatTech.Localization.WordsParserToWordsProvider
-PatTech.Localization.WordsParserToWordsProvider.LanguageCodes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-PatTech.Localization.WordsParserToWordsProvider.Languages.get -> System.Collections.Generic.IReadOnlyDictionary<string!, PatTech.Localization.DictionaryWordsProvider!>!
-PatTech.Localization.WordsParserToWordsProvider.VisitBadLanguage(string! blockKey, string! name) -> void
-PatTech.Localization.WordsParserToWordsProvider.VisitBlock(string! baseKey, string! name) -> void
-PatTech.Localization.WordsParserToWordsProvider.VisitFieldContinuation(PatTech.Localization.FieldKey key, string! value) -> void
-PatTech.Localization.WordsParserToWordsProvider.VisitFieldDeclaration(PatTech.Localization.FieldKey key, string! value) -> void
-PatTech.Localization.WordsParserToWordsProvider.WordsParserToWordsProvider(PatTech.Localization.ITakeException? logger = null) -> void
 PatTech.Localization.WordsPiece
 PatTech.Localization.WordsPiece.Constant
 PatTech.Localization.WordsPiece.Constant.Constant(int Start, int Length, string! Key) -> void
@@ -291,25 +231,15 @@ PatTech.Localization.WordsPiece.WordsPiece(PatTech.Localization.WordsPiece! orig
 PatTech.Localization.WordsProvider
 PatTech.Localization.WordsTemplate
 PatTech.Utils.Extensions
-readonly PatTech.Localization.FieldKey.BlockKey -> string!
-readonly PatTech.Localization.FieldKey.FieldType -> string!
-readonly PatTech.Localization.FieldKey.LanguageCode -> string!
 readonly PatTech.Localization.ITakeException.Global -> PatTech.Localization.ITakeException!
 readonly PatTech.Localization.MarkdownParser<TInline>.logger -> PatTech.Localization.ITakeException!
 static PatTech.Localization.Describable.Members(System.Enum! value, PatTech.Localization.IWords? words = null) -> System.Collections.Generic.IReadOnlyList<PatTech.Localization.IDescribable!>!
 static PatTech.Localization.Describable.Of(System.Enum! value, PatTech.Localization.IWords? words = null) -> PatTech.Localization.IDescribable!
 static PatTech.Localization.Describable.OfKey(string! key) -> PatTech.Localization.IDescribable!
-static PatTech.Localization.FieldKey.implicit operator PatTech.Localization.FieldKey(in (string! BlockKey, string! FieldType, string! LanguageCode) tuple) -> PatTech.Localization.FieldKey
-static PatTech.Localization.FieldKey.operator !=(in PatTech.Localization.FieldKey lhs, in PatTech.Localization.FieldKey rhs) -> bool
-static PatTech.Localization.FieldKey.operator ==(in PatTech.Localization.FieldKey lhs, in PatTech.Localization.FieldKey rhs) -> bool
 static PatTech.Localization.ImageQuery.CleanDimension(double? value) -> double?
 static PatTech.Localization.ImageQuery.Parse(ref System.Uri! source) -> PatTech.Localization.ImageQuery!
 static PatTech.Localization.ImageQuery.Parse(string? query) -> PatTech.Localization.ImageQuery!
 static PatTech.Localization.ImageQuery.PathOf(System.Uri! source) -> string!
-static PatTech.Localization.LanguageCode.operator !=(PatTech.Localization.LanguageCode lhs, PatTech.Localization.LanguageCode rhs) -> bool
-static PatTech.Localization.LanguageCode.operator ==(PatTech.Localization.LanguageCode lhs, PatTech.Localization.LanguageCode rhs) -> bool
-static PatTech.Localization.LanguageCode.TryParse(string? text, out PatTech.Localization.LanguageCode code) -> bool
-static PatTech.Localization.LanguageCode.TryRead(string? name, out PatTech.Localization.LanguageCode code) -> bool
 static PatTech.Localization.LazyWords.implicit operator PatTech.Localization.LazyWords!(string! en) -> PatTech.Localization.LazyWords!
 static PatTech.Localization.LazyWords.implicit operator string!(PatTech.Localization.LazyWords! words) -> string!
 static PatTech.Localization.LazyWords.Of(string! key) -> PatTech.Localization.LazyWords!
@@ -347,6 +277,7 @@ static PatTech.Localization.Words.Live.get -> PatTech.Localization.WordsBuilder?
 static PatTech.Localization.Words.Live.set -> void
 static PatTech.Localization.Words.Logger.get -> PatTech.Localization.ITakeException!
 static PatTech.Localization.Words.Logger.set -> void
+static PatTech.Localization.Words.Over(PatTech.Localization.IWordsProvider! provider, string! languageCode, System.Globalization.CultureInfo? formatting = null) -> PatTech.Localization.IWords!
 static PatTech.Localization.Words.PreFormatByName(string! template, object? value, params object?[]! args) -> (string! FormatString, object?[]! FormatArgs)
 static PatTech.Localization.Words.PreFormatByName(string! template, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values, params object?[]! args) -> (string! FormatString, object?[]! FormatArgs)
 static PatTech.Localization.Words.RenderKey(PatTech.Localization.IWordsProvider! wordsProvider, string! key, object![]! args = null) -> string!
@@ -359,10 +290,7 @@ static PatTech.Localization.Words.ToDescribe.get -> System.IFormatProvider!
 static PatTech.Localization.Words.TryGetValue(this PatTech.Localization.IWords! words, string! key) -> string!
 static PatTech.Localization.Words.Watch(PatTech.Localization.IKnowWords! watcher) -> void
 static PatTech.Localization.WordsBuilder.Create(PatTech.Localization.ITakeException? logger = null) -> PatTech.Localization.WordsBuilder!
-static PatTech.Localization.WordsParser.DefaultSpeaks(string? defaultLanguage, string! languageCode) -> bool
 static PatTech.Localization.WordsParser.IsKeyName(string! key) -> bool
-static PatTech.Localization.WordsParser.IsKeySegment(string! segment) -> bool
-static PatTech.Localization.WordsParser.NormalizeLanguageCasing(string! languageIdentifier) -> string!
 static PatTech.Localization.WordsPiece.Constant.operator !=(PatTech.Localization.WordsPiece.Constant? left, PatTech.Localization.WordsPiece.Constant? right) -> bool
 static PatTech.Localization.WordsPiece.Constant.operator ==(PatTech.Localization.WordsPiece.Constant? left, PatTech.Localization.WordsPiece.Constant? right) -> bool
 static PatTech.Localization.WordsPiece.Item.operator !=(PatTech.Localization.WordsPiece.Item? left, PatTech.Localization.WordsPiece.Item? right) -> bool
@@ -384,15 +312,6 @@ static PatTech.Localization.WordsTemplate.ParseFormat(string! template) -> Syste
 static PatTech.Utils.Extensions.Describe(this PatTech.Localization.IDescribable! value, string? format = null, PatTech.Localization.IWords? words = null) -> string!
 static PatTech.Utils.Extensions.Describe(this System.Collections.Generic.IEnumerable<PatTech.Localization.IDescribable!>! values, string? format = null, PatTech.Localization.IWords? words = null) -> System.Collections.Generic.IReadOnlyList<string!>!
 static PatTech.Utils.Extensions.Describe(this System.Enum! value, string? format = null, PatTech.Localization.IWords? words = null) -> string!
-static PatTech.Utils.Extensions.FindIndex<T>(this System.Collections.Generic.IList<T>! list, System.Predicate<T>! match) -> int
-static PatTech.Utils.Extensions.GetEnumMemberAttribute<T>(this System.Enum! value) -> T?
-static PatTech.Utils.Extensions.GetEnumMemberInfo(System.Type! type, string! name) -> System.Reflection.MemberInfo?
-static PatTech.Utils.Extensions.GetEnumMemberInfo(this System.Enum! value) -> System.Reflection.MemberInfo?
-static PatTech.Utils.Extensions.GetEnumMemberInfo<TEnum>(string! name) -> System.Reflection.MemberInfo?
-static PatTech.Utils.Extensions.TryGetGroup(this System.Text.RegularExpressions.Match! match, string! key, out System.Text.RegularExpressions.Group? group) -> bool
-static PatTech.Utils.Extensions.TryMatch(this System.Text.RegularExpressions.Regex! pattern, string! subject, out System.Text.RegularExpressions.Match! match) -> bool
-static PatTech.Utils.Extensions.WhereNotNull<T>(this System.Collections.Generic.IEnumerable<T?>! list) -> System.Collections.Generic.IEnumerable<T>!
-static PatTech.Utils.Extensions.WhereNotNull<T>(this System.Collections.Generic.IList<T?>! list) -> System.Collections.Generic.IEnumerable<T>!
 static readonly PatTech.Localization.ImageQuery.Empty -> PatTech.Localization.ImageQuery!
 static readonly PatTech.Localization.LazyWords.Empty -> PatTech.Localization.LazyWords!
 virtual PatTech.Localization.MarkdownParser<TInline>.Code(string! text) -> TInline

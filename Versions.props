@@ -6,7 +6,7 @@
        Source Link appends the commit to the informational version. -->
   <PropertyGroup>
     <!-- PatTech.Localization.Core, .WPF, .Avalonia and .Avalonia12: one API surface, released together -->
-    <ApiVersion>1.7.0</ApiVersion>
+    <ApiVersion>1.8.0</ApiVersion>
     <!-- PatTech.Localization.Analyzer: the analyzer package's own number. The API
          packages (and the editor and samples) pin the analyzer version they depend
          on by hand, so this can move ahead of nuget.org until its tag publishes it -->
