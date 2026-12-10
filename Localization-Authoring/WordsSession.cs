@@ -1,5 +1,6 @@
 using PatTech.Localization.Authoring.Codecs;
 using PatTech.Text.Ini;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace PatTech.Localization.Authoring {
@@ -828,14 +829,27 @@ namespace PatTech.Localization.Authoring {
 
 		/// <summary>
 		///     <see cref="Provider(IEnumerable{WordsFile}, string?)"/> with
-		///     <paramref name="shown"/> read by its name above every file: the key a
-		///     preview shows renders its own words, though a later file holds a key of
-		///     its name.
+		///     <paramref name="shown"/> read by its name above every file, whole: the
+		///     key a preview shows renders its own words, its value and its forms
+		///     falling back within it alone, though another file holds a key of its
+		///     name with words in a language it has none in.
 		/// </summary>
 		public IWordsProvider Provider(IEnumerable<WordsFile> files, WordsKey shown, string? languageCode = null)
-			=> Provider([.. files.Select(file => file.Keys), new Dictionary<string, WordsKey> { [shown.BlockKey] = shown }], languageCode);
+			=> new ShownAbove(Provider([new Dictionary<string, WordsKey> { [shown.BlockKey] = shown }], languageCode), shown.BlockKey, Provider(files, languageCode));
 
 		private static IWordsProvider Provider(IEnumerable<IReadOnlyDictionary<string, WordsKey>> stores, string? languageCode)
 			=> languageCode is null ? new DefaultWordsProvider(stores) : new LanguageWordsProvider(stores, languageCode);
+
+		//the shown key's name and its forms read from its own words alone, every other key from the files
+		private sealed class ShownAbove(IWordsProvider own, string name, IWordsProvider files) : IWordsProvider {
+			public string this[string key] => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException(key);
+
+			public bool ContainsKey(string key) => TryGetValue(key, out _);
+
+			public bool TryGetValue(string key, [MaybeNullWhen(false)] out string value)
+				=> (Owns(key) ? own : files).TryGetValue(key, out value);
+
+			private bool Owns(string key) => key == name || (key.LastIndexOf('#') is > 0 and var mark && key.AsSpan(0, mark).SequenceEqual(name));
+		}
 	}
 }
