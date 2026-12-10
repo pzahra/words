@@ -5,7 +5,8 @@
     The notice: while <WordsAgentSkill> is set neither way, a build prints, once a
     repository, what an agent working here should set up: the skill, the `words`
     command line and the analyzer's naming rule (PTL004). Setting the property to
-    true or false ends it; a clean brings it back. It stays out of build servers' logs.
+    true or false ends it; a clean brings it back, once ten minutes have passed since
+    it last showed. It stays out of build servers' logs and IDEs' design-time builds.
 
     The skill: set <WordsAgentSkill>true</WordsAgentSkill> and the packaged
     SKILL.md is copied into the repository's agent skills folder (default
@@ -39,6 +40,9 @@
     <_WordsAgentNoticeShown>$([System.IO.Path]::GetTempPath())words-agent-notice\$([MSBuild]::StableStringHash('$(_WordsAgentRoot.ToLowerInvariant())'))</_WordsAgentNoticeShown>
     <_WordsAgentNoticeSeen>$(BaseIntermediateOutputPath)words-agent-notice.seen</_WordsAgentNoticeSeen>
     <_WordsAgentOnServer Condition="'$(ContinuousIntegrationBuild)' == 'true' OR '$(CI)' != '' OR '$(TF_BUILD)' != '' OR '$(TEAMCITY_VERSION)' != '' OR '$(JENKINS_URL)' != ''">true</_WordsAgentOnServer>
+    <!-- an IDE's design-time build is no build of the user's: it neither speaks, nor
+         installs, nor spends or takes the mark -->
+    <_WordsAgentDesignTime Condition="'$(DesignTimeBuild)' == 'true'">true</_WordsAgentDesignTime>
   </PropertyGroup>
 
   <!-- before the compile: a project that fails to compile, an agent's usual first build,
@@ -50,7 +54,7 @@
        Two that ask in the same instant may both make it, and both speak. -->
   <Target Name="WordsAgentNotice"
           BeforeTargets="BeforeBuild"
-          Condition="'$(_WordsAgentSkillSays)' == '' AND '$(_WordsAgentOnServer)' != 'true' AND !Exists('$(_WordsAgentNoticeSeen)')">
+          Condition="'$(_WordsAgentSkillSays)' == '' AND '$(_WordsAgentOnServer)' != 'true' AND '$(_WordsAgentDesignTime)' != 'true' AND !Exists('$(_WordsAgentNoticeSeen)')">
     <PropertyGroup>
       <_WordsAgentNoticeTurn>0</_WordsAgentNoticeTurn>
       <_WordsAgentNoticeTurn Condition="Exists('$(_WordsAgentNoticeShown)')">$([System.IO.Directory]::GetDirectories('$(_WordsAgentNoticeShown)').Length)</_WordsAgentNoticeTurn>
@@ -77,9 +81,19 @@
     <Touch Files="$(_WordsAgentNoticeSeen)" AlwaysCreate="true" ContinueOnError="true" />
   </Target>
 
+  <!-- a value that says neither is told so at every build the notice did not speak at,
+       its mark spent or its turn not yet come, until it says true or false -->
+  <Target Name="WordsAgentSkillUnclear"
+          BeforeTargets="BeforeBuild"
+          AfterTargets="WordsAgentNotice"
+          Condition="'$(_WordsAgentSkillSays)' == '' AND '$(_WordsAgentSkill)' != '' AND '$(_WordsAgentOnServer)' != 'true' AND '$(_WordsAgentDesignTime)' != 'true'">
+    <Message Importance="high" Condition="'@(_WordsAgentNoticeMade)' == ''"
+             Text="Words: WordsAgentSkill is '$(_WordsAgentSkill)', which says neither: set it to true or false." />
+  </Target>
+
   <!-- a clean brings the notice back, for the agent that was not the one to see it: the
        project's mark goes, and its next build asks again -->
-  <Target Name="WordsAgentNoticeExpire" AfterTargets="Clean">
+  <Target Name="WordsAgentNoticeExpire" AfterTargets="Clean" Condition="'$(_WordsAgentDesignTime)' != 'true'">
     <Delete Files="$(_WordsAgentNoticeSeen)" ContinueOnError="true" />
   </Target>
 
@@ -88,14 +102,14 @@
        aside, which a checkout may have changed; never the build's failure. -->
   <Target Name="IncorporateWordsAgentSkill"
           BeforeTargets="BeforeBuild"
-          Condition="'$(_WordsAgentSkillSays)' == 'true' AND Exists('$(_WordsAgentSkillSource)')">
+          Condition="'$(_WordsAgentSkillSays)' == 'true' AND '$(_WordsAgentDesignTime)' != 'true' AND Exists('$(_WordsAgentSkillSource)')">
+    <!-- compared exactly: MSBuild's == ignores case, and a change of case is a change -->
     <PropertyGroup>
-      <_WordsAgentSkillNew>$([System.IO.File]::ReadAllText('$(_WordsAgentSkillSource)').Replace('%0D', ''))</_WordsAgentSkillNew>
-      <_WordsAgentSkillOld Condition="Exists('$(_WordsAgentSkillTarget)')">$([System.IO.File]::ReadAllText('$(_WordsAgentSkillTarget)').Replace('%0D', ''))</_WordsAgentSkillOld>
+      <_WordsAgentSkillSame Condition="Exists('$(_WordsAgentSkillTarget)')">$([System.IO.File]::ReadAllText('$(_WordsAgentSkillSource)').Replace('%0D', '').Equals($([System.IO.File]::ReadAllText('$(_WordsAgentSkillTarget)').Replace('%0D', ''))))</_WordsAgentSkillSame>
     </PropertyGroup>
     <Copy SourceFiles="$(_WordsAgentSkillSource)"
           DestinationFiles="$(_WordsAgentSkillTarget)"
-          Condition="'$(_WordsAgentSkillNew)' != '$(_WordsAgentSkillOld)'"
+          Condition="'$(_WordsAgentSkillSame)' != 'True'"
           ContinueOnError="true">
       <Output TaskParameter="CopiedFiles" ItemName="_WordsAgentSkillCopied" />
     </Copy>

@@ -1214,7 +1214,8 @@ command line is a download an agent cannot make alone, so the line is worded as
 something to ask for. The naming rule's line says one file at the root because two
 global files that set the same key cancel each other, and the rule is then off. A value
 that says neither, `enable` or `1`, keeps the notice, whose last line then says so in
-place of how to silence it; spaces around a value are not part of it.
+place of how to silence it, and each build the notice does not speak at says so on a line
+of its own until it says `true` or `false`; spaces around a value are not part of it.
 
 **Once a repository, and before the compile.** The repository is the one the skill lands
 in (below). A project that has not built since its last clean, which leaves a mark under
@@ -1230,8 +1231,9 @@ fails to compile, an agent's usual first build, is told all the same.
 **A clean brings it back.** A clean takes the project's mark, so its next build asks
 again, and prints where ten minutes have passed since the last showing. That is for the
 build that printed where no agent was reading, a quiet one or a person's at a terminal:
-the mark is spent whether or not anything showed the notice. Setting the property to
-`true` or `false` ends it for good.
+the mark is spent whether or not anything showed the notice. A build within those ten
+minutes is silent and spends the mark all the same, so it takes another clean. Setting
+the property to `true` or `false` ends it for good.
 
 **Who sees it.** The SDK's terminal logger, which a person at a terminal gets, does not
 show a high-importance message at normal verbosity; output that is redirected, as an
@@ -1239,7 +1241,8 @@ agent's tool and a build server capture it, does. So the notice reaches agents a
 rather than people, with no test of who is building. It is skipped under
 `ContinuousIntegrationBuild` and where `CI`, `TF_BUILD`, `TEAMCITY_VERSION` or
 `JENKINS_URL` is set, which keeps it out of the logs of the build servers that set them;
-an agent that runs on one is not told.
+an agent that runs on one is not told. An IDE's design-time build, `DesignTimeBuild`,
+neither prints it nor installs the skill, and its clean leaves the mark.
 
 **Where the skill lands.** `<WordsAgentSkill>true</WordsAgentSkill>` copies the skill to
 `.claude/skills/pattech-words/SKILL.md` at the repository's root: the nearest folder up
@@ -1252,7 +1255,8 @@ one a project. Where no folder up holds a `.git` it lands beside the project.
 **The file is the package's.** It is copied before the compile, as the notice is
 printed, so the build after the notice installs it whether or not it compiles. It is
 copied when its text differs from the package's, line endings aside, which a checkout
-may have changed: a package upgrade brings the new skill whatever the files' dates, and
+may have changed, and case not: MSBuild's `==` ignores case, so the two are compared
+exactly: a package upgrade brings the new skill whatever the files' dates, and
 an edit made to the installed file is written over at the next build. A copy that
 fails, onto a read-only file, is a warning and not the build's failure.
 
@@ -1267,11 +1271,12 @@ the notice once across its projects, on a build that fails to compile, and not o
 next; not after a clean at once, and once after a clean with the last showing more than
 ten minutes old; once for five projects built or rebuilt in parallel, four of them for
 two frameworks, and twice in one such rebuild of several; with a value that says
-neither, and not with `true`, `false`, `TF_BUILD` or `TEAMCITY_VERSION`. The skill lands
+neither, and that value told again at a build after, and not with `true`, `false`,
+`TF_BUILD`, `TEAMCITY_VERSION` or a design-time build, whose clean leaves the mark. The skill lands
 at the repository's root with none beside the project, and in a worktree kept inside the
 checkout at the worktree's own; it is installed by a build that fails to compile, left
-alone when only its line endings differ, written over when edited, and a read-only copy
-is a warning.
+alone when only its line endings differ, written over when edited, its case alone
+included, and a read-only copy is a warning.
 
 ## What stays public
 

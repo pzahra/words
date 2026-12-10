@@ -335,7 +335,8 @@ Words (directly or transitively):
 The next build copies it to `.claude/skills/pattech-words/SKILL.md` at the top
 of your repository, where agents discover it on their own. Until you set it one
 way or the other, a build mentions it once a repository, in the output an
-agent's tools read, and again after a clean; `false` keeps the peace. Point
+agent's tools read, and again after a clean once ten minutes have passed since
+it last showed; `false` keeps the peace. Point
 `WordsAgentSkillDir` somewhere else if your agent reads skills from a different
 folder. Commit the file; it is the package's, kept up to the package at each
 build, so an edit of your own would not last.
