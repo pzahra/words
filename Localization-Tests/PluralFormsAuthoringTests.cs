@@ -276,6 +276,20 @@ value-it#other=Parole
 		Assert.Equal("Kelma", words["word", 11]); //many reads other, and then its own plain value
 	}
 
+	//a constant has no forms to the runtime, so the preview reads none, whatever its block keeps
+	[Fact]
+	public void Providers_ReadNoFormOfAConstant() {
+		var ver = new WordsKey("$ver") { DefaultValue = "1" };
+		ver.Forms["other"] = "2";
+		ver.Entries["mt"] = new WordsEntry { Value = "1" };
+		ver.Entries["mt"].Forms["few"] = "3";
+		Dictionary<string, WordsKey> keys = new() { ["$ver"] = ver };
+
+		Assert.Equal("1", new DefaultWordsProvider(keys)["$ver"]);
+		Assert.False(new DefaultWordsProvider(keys).ContainsKey("$ver#other"));
+		Assert.False(new LanguageWordsProvider(keys, "mt").ContainsKey("$ver#few"));
+	}
+
 	[Fact]
 	public void FormatSample_SelectsByTheSamples_InTheDictionarysLanguage() {
 		var word = new WordsKey("word") { DefaultValue = "Word" };

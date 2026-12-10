@@ -293,6 +293,22 @@ public class TranslationDocumentTests {
 		Assert.Contains(Answer("Kollha").Flags, said => said.Contains("drop {>file}, which the default holds"));
 	}
 
+	//a constant has no forms, so a reference to one that names a form names another entry
+	[Fact]
+	public void AReferenceToAConstant_NamesNoForm() {
+		var patcher = IniPatcher.FromBytes(Encoding.UTF8.GetBytes(Ini(
+			"value=!en", "value-mt=Malti", "",
+			"[$app]", "value=Words", "",
+			"[brand]", "value=Run {>$app}")));
+		var keys = patcher.Keys.ToDictionary(found => found.BlockKey);
+		TranslationVerdict Answer(string text)
+			=> new TranslationItem("brand", TranslationRequest.Held(keys["brand"]), new Dictionary<string, string>(), new Dictionary<string, string?> { ["value"] = text })
+				.Check(keys["brand"], "mt", new DefaultWordsProvider(keys), patcher.DefaultLanguage, new LanguageWordsProvider(keys, "mt"));
+
+		Assert.Single(Answer("Ħaddem {>$app}").Writes);
+		Assert.Contains(Answer("Ħaddem {>$app#other}").Flags, said => said.Contains("drop {>$app}, which the default holds"));
+	}
+
 	//some pages have one per language, so a link's target may change, but no service
 	//decides that alone: the key is written with its hand raised, the change named
 	[Fact]

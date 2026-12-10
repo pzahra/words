@@ -409,8 +409,9 @@ namespace PatTech.Localization.Authoring {
 				value = Value(word);
 				return true;
 			}
+			//a constant has no forms, as the runtime reads it, whatever its block keeps
 			int mark = key.LastIndexOf('#');
-			if (mark > 0 && TryFind(key[..mark], out word) && Form(word, key[(mark + 1)..]) is { Length: > 0 } form) {
+			if (mark > 0 && key[0] != '$' && TryFind(key[..mark], out word) && Form(word, key[(mark + 1)..]) is { Length: > 0 } form) {
 				value = form;
 				return true;
 			}

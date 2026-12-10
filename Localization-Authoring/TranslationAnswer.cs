@@ -428,9 +428,11 @@ namespace PatTech.Localization.Authoring {
 				static string Links(int count) => count switch { 0 => "no link", 1 => "1 link", _ => $"{count} links" };
 			}
 
-			//{>key#form} as {>key}, where the form is a category a reference may name
+			//{>key#form} as {>key}, where the form is a category a reference may name; a
+			//constant has no forms, so {>$name#other} is another entry, nothing writes
 			static string ByKey(string token)
-				=> token.StartsWith("{>", StringComparison.Ordinal) && token.IndexOf('#') is > 0 and var mark
+				=> token.StartsWith("{>", StringComparison.Ordinal) && !token.StartsWith("{>$", StringComparison.Ordinal)
+					&& token.IndexOf('#') is > 0 and var mark
 					&& PluralRules.Names.Contains(token[(mark + 1)..^1].ToLowerInvariant())
 					? $"{token[..mark]}}}"
 					: token;
